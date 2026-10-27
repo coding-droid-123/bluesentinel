@@ -102,13 +102,14 @@ def verify_api_key(x_api_key: Optional[str]) -> None:
 # ---------------------------------------------------------------------------
 # NOAA NCEI ETOPO Global DEM Bathymetry Fetcher (Fallback & High-Reliability)
 # ---------------------------------------------------------------------------
-def fetch_depth_noaa(lat: float, lon: float) -> Optional[float]:
+def fetch_depth_noaa(lat: float, lon: float) -> Tuple[bool, Optional[float]]:
     """Fetch ocean depth using NOAA NCEI ETOPO Global DEM Mosaic ImageServer.
 
     Free public service with global relief coverage and no 50-call/day rate limits.
     Returns:
-        float: Ocean depth in meters (positive value).
-        None: If the coordinate is on land (elevation >= 0).
+        Tuple[bool, Optional[float]]: (success, depth_m_or_none)
+            success: True if the GIS identify endpoint successfully responded.
+            depth_m: Positive depth in meters if below sea level, or None if on land.
     """
     url = "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_global_mosaic/ImageServer/identify"
     params = {
@@ -118,7 +119,7 @@ def fetch_depth_noaa(lat: float, lon: float) -> Optional[float]:
         "f": "json",
     }
     try:
-        resp = requests.get(url, params=params, timeout=12)
+        resp = requests.get(url, params=params, timeout=10)
         if resp.status_code == 200:
             data = resp.json()
             val_str = data.get("value")
@@ -126,32 +127,37 @@ def fetch_depth_noaa(lat: float, lon: float) -> Optional[float]:
                 val = float(val_str)
                 # In ETOPO DEM mosaic, negative values represent depth below sea level
                 if val < 0:
-                    return round(-val, 2)
+                    return True, round(-val, 2)
                 else:
-                    return None  # On land
+                    return True, None  # On land (elevation >= 0)
     except Exception as e:
         print(f"[NOAA ETOPO] Warning: {e}")
-    return None
+    return False, None
 
 
 # ---------------------------------------------------------------------------
-# OpenTopography & Multi-Source Ocean Depth Fetcher
+# Multi-Source Ocean Depth Fetcher (NOAA Primary with OpenTopography Fallback)
 # ---------------------------------------------------------------------------
 _ot_rate_limited_until = 0.0
 
 
 def fetch_depth(lat: float, lon: float) -> Optional[float]:
-    """Fetch ocean depth using OpenTopography SRTM15Plus with NOAA ETOPO fallback.
+    """Fetch ocean depth using NOAA NCEI ETOPO as primary with OpenTopography fallback.
 
     Returns:
         float: Ocean depth in meters (positive value).
         None: If the coordinate is on land.
     """
+    # 1. Primary: NOAA NCEI ETOPO Global DEM Mosaic ImageServer (Zero-quota, fast public GIS API)
+    success, depth_m = fetch_depth_noaa(lat, lon)
+    if success:
+        return depth_m
+
+    # 2. Fallback: OpenTopography SRTM15Plus (if configured and not rate-limited)
     global _ot_rate_limited_until
     ot_api_key = os.getenv("OT_API_KEY", "").strip()
     now = time.time()
 
-    # Skip OpenTopography if it was recently rate-limited (avoid delay & log spam)
     if ot_api_key and now > _ot_rate_limited_until:
         try:
             pad = float(os.getenv("DEPTH_PAD", "0.02"))
@@ -185,7 +191,6 @@ def fetch_depth(lat: float, lon: float) -> Optional[float]:
 
         try:
             response = requests.get(url, params=params, timeout=12)
-            # Check for success and that response is not an XML error (e.g. rate limit)
             if response.status_code == 200 and not response.text.startswith("<?xml"):
                 with MemoryFile(response.content) as memfile:
                     with memfile.open() as dataset:
@@ -199,15 +204,12 @@ def fetch_depth(lat: float, lon: float) -> Optional[float]:
                             else:
                                 return None
             elif response.status_code in (401, 429) or "rate limit" in response.text.lower():
-                _ot_rate_limited_until = now + 3600  # Back off for 1 hour
-                print(f"[OpenTopography] Rate limit reached (status {response.status_code}). Switching to NOAA ETOPO for the next hour.")
-            else:
-                print(f"[OpenTopography] Status {response.status_code}. Seamlessly falling back to NOAA ETOPO.")
+                _ot_rate_limited_until = now + 3600
+                print(f"[OpenTopography] Rate limit reached ({response.status_code}).")
         except Exception as e:
-            print(f"[OpenTopography] Warning, falling back to NOAA ETOPO: {e}")
+            print(f"[OpenTopography] Warning: {e}")
 
-    # Fallback to NOAA NCEI ETOPO Global DEM Mosaic ImageServer
-    return fetch_depth_noaa(lat, lon)
+    return None
 
 
 # ---------------------------------------------------------------------------

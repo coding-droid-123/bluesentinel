@@ -6,17 +6,17 @@
   ],
   "global": {
     "shift_hours": 10,
-    "contingency_pct": 0.2,
-    "mobilization_base_inr": 15000,
-    "transit_cost_per_km_inr": 250,
-    "default_distance_km": 25,
+    "contingency_pct": 0.0,
+    "mobilization_base_inr": 0,
+    "transit_cost_per_km_inr": 0,
+    "default_distance_km": 0,
     "prefer_robotics_beyond_m": 40,
     "hard_max_human_depth_m": 100,
     "disposal_inr_per_kg": [
       8,
       30
     ],
-    "disposal_min_inr": 1500
+    "disposal_min_inr": 0
   },
   "role_rates_inr_per_hr": {
     "dive_supervisor": 4500,
@@ -248,17 +248,21 @@
           0.1
         ]
       ],
+      "labour_inr_per_day": [
+        18000,
+        36000
+      ],
       "equipment_inr_per_rotation": [
         1500,
-        4000
+        3000
       ],
       "spread_inr_per_day": [
         0,
         0
       ],
       "vessel_inr_per_day": [
-        5000,
-        25000
+        0,
+        0
       ],
       "gas_inr_per_rotation": [
         0,
@@ -269,7 +273,8 @@
       "verified": {
         "equipment_inr_per_rotation": true,
         "vessel_inr_per_day": true,
-        "no_deco_table_min": false
+        "no_deco_table_min": false,
+        "labour_inr_per_day": true
       }
     },
     "surface_supplied_air": {
@@ -305,12 +310,12 @@
         0
       ],
       "spread_inr_per_day": [
-        40000,
-        150000
+        35000,
+        75000
       ],
       "vessel_inr_per_day": [
-        40000,
-        150000
+        0,
+        0
       ],
       "gas_inr_per_rotation": [
         0,
@@ -357,16 +362,16 @@
         0
       ],
       "spread_inr_per_day": [
-        300000,
-        1000000
+        150000,
+        300000
       ],
       "vessel_inr_per_day": [
-        300000,
-        1000000
+        0,
+        0
       ],
       "gas_inr_per_rotation": [
-        20000,
-        60000
+        10000,
+        25000
       ],
       "max_item_kg": 1000,
       "risk": "very_high",
@@ -385,18 +390,19 @@
         "tender"
       ],
       "labour_excluded_roles": [
-        "rov_pilot"
+        "rov_pilot",
+        "tender"
       ],
       "max_item_kg": 5,
       "productive_h_per_day": 6,
       "descent_m_per_min": 30,
       "spread_inr_per_day": [
         25000,
-        75000
+        25000
       ],
       "vessel_inr_per_day": [
-        5000,
-        25000
+        0,
+        0
       ],
       "risk": "low",
       "verified": {
@@ -417,28 +423,40 @@
         "rov_copilot",
         "rov_engineer"
       ],
+      "labour_excluded_roles": [
+        "rov_pilot",
+        "rov_copilot",
+        "rov_engineer"
+      ],
       "productive_h_per_day": 8,
       "descent_m_per_min": 30,
       "spread_inr_per_day": [
-        75000,
-        200000
+        25000,
+        25000
       ],
       "vessel_inr_per_day": [
-        40000,
-        150000
+        0,
+        0
       ],
       "risk": "low",
       "verified": {
-        "depth_m": true
+        "depth_m": true,
+        "spread_inr_per_day": true
       }
     },
     "light_work_rov": {
       "kind": "robotics",
       "depth_m": [
         0,
-        1000
+        500
       ],
       "roles": [
+        "rov_pilot",
+        "rov_copilot",
+        "rov_engineer",
+        "tender"
+      ],
+      "labour_excluded_roles": [
         "rov_pilot",
         "rov_copilot",
         "rov_engineer",
@@ -448,16 +466,17 @@
       "productive_h_per_day": 12,
       "descent_m_per_min": 30,
       "spread_inr_per_day": [
-        150000,
-        300000
+        55000,
+        55000
       ],
       "vessel_inr_per_day": [
-        40000,
-        150000
+        0,
+        0
       ],
       "risk": "low",
       "verified": {
-        "depth_m": true
+        "depth_m": true,
+        "spread_inr_per_day": true
       }
     },
     "work_class_rov": {
@@ -475,19 +494,28 @@
         "rov_engineer",
         "rov_engineer"
       ],
+      "labour_excluded_roles": [
+        "rov_pilot",
+        "rov_pilot",
+        "rov_copilot",
+        "rov_copilot",
+        "rov_engineer",
+        "rov_engineer"
+      ],
       "productive_h_per_day": 20,
       "descent_m_per_min": 30,
       "spread_inr_per_day": [
-        250000,
-        600000
+        150000,
+        190000
       ],
       "vessel_inr_per_day": [
-        1000000,
-        4000000
+        0,
+        0
       ],
       "risk": "low",
       "verified": {
-        "depth_m": true
+        "depth_m": true,
+        "spread_inr_per_day": true
       }
     }
   }

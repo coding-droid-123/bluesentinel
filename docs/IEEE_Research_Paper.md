@@ -181,7 +181,7 @@ Operational duty cycles account for physical descent and bottom-time limitations
 
 Full line-item budgeting incorporates full daily shift labor ($T_{\text{shift}} = 10$ h/day), equipment rental spreads, support vessels, mobilization fees, disposal tariffs, and a 15% contingency margin:
 $$\text{Cost}_{\text{total}} = (\text{Labour} + \text{Equipment} + \text{Vessel} + \text{Mobilization} + \text{Disposal}) \times (1 + \alpha_{\text{contingency}}) \quad (8)$$
-The optimizer recommends the feasible mode minimizing midpoint cost: $m^* = \arg\min_{m \in \mathcal{M}_{\text{feasible}}} \frac{1}{2}(\text{Cost}_{m,\min} + \text{Cost}_{m,\max})$, prioritizing robotics beyond $z > 40$ m.
+The optimizer recommends the feasible mode minimizing midpoint cost: $m^* = \arg\min_{m \in \mathcal{M}_{\text{feasible}}} \frac{1}{2}(\text{Cost}_{m,\min} + \text{Cost}_{m,\max})$, prioritizing robotics beyond $z > 40$ m. Across standard surveyed debris clusters, parametric debris mass spans 1.8–26.3 kg.
 
 ---
 

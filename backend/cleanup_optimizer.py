@@ -70,7 +70,7 @@ MODE_EQUIPMENT: Dict[str, List[str]] = {
         "Dual-Function Grabber & Cutter Arm",
     ],
     "light_work_rov": [
-        "Light Work-Class ROV (1000m Depth Rated)",
+        "Light Work-Class ROV (500m Depth Rated)",
         "5-Function Heavy Hydraulic Manipulator Arm",
         "High-Intensity Subsea LED Floodlights",
         "Subsea Collection Rigging Tray",
@@ -145,6 +145,7 @@ def get_unverified_fields_for_mode(name: str, m: Dict[str, Any]) -> List[str]:
     """Identify which rate parameters and operational assumptions in the mode rely on unverified data."""
     verified_map = m.get("verified", {})
     rate_keys = [
+        "labour_inr_per_day",
         "equipment_inr_per_rotation",
         "spread_inr_per_day",
         "vessel_inr_per_day",
@@ -244,7 +245,11 @@ def estimate_mode(
             }
 
         vessel = days * m["vessel_inr_per_day"][i]
-        labour = days * labour_day
+        labour = days * (
+            m["labour_inr_per_day"][i]
+            if "labour_inr_per_day" in m and m["labour_inr_per_day"]
+            else labour_day
+        )
         mob = g["mobilization_base_inr"] + dist_km * g["transit_cost_per_km_inr"]
         disp = max(g["disposal_min_inr"], kg[i] * g["disposal_inr_per_kg"][i])
         sub = labour + equip + vessel + mob + disp

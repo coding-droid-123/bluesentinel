@@ -6,14 +6,14 @@ import { API_BASE_URL } from '../config'
 const DEFAULT_CFG = {
   global: {
     shift_hours: 10,
-    contingency_pct: 0.20,
-    mobilization_base_inr: 15000,
-    transit_cost_per_km_inr: 250,
-    default_distance_km: 25,
+    contingency_pct: 0.0,
+    mobilization_base_inr: 0,
+    transit_cost_per_km_inr: 0,
+    default_distance_km: 0,
     prefer_robotics_beyond_m: 40,
     hard_max_human_depth_m: 100,
     disposal_inr_per_kg: [8, 30],
-    disposal_min_inr: 1500,
+    disposal_min_inr: 0,
   },
   role_rates_inr_per_hr: {
     dive_supervisor: 4500,
@@ -55,13 +55,14 @@ const DEFAULT_CFG = {
       ascent_m_per_min: 9,
       safety_stop_min: 3,
       deco_h_per_rotation: [[30, 0.0], [40, 0.1]],
-      equipment_inr_per_rotation: [1500, 4000],
+      equipment_inr_per_rotation: [1500, 3000],
+      labour_inr_per_day: [18000, 36000],
       spread_inr_per_day: [0, 0],
-      vessel_inr_per_day: [5000, 25000],
+      vessel_inr_per_day: [0, 0],
       gas_inr_per_rotation: [0, 0],
       max_item_kg: 200,
       risk: 'medium',
-      verified: { equipment_inr_per_rotation: true, vessel_inr_per_day: true, no_deco_table_min: false },
+      verified: { equipment_inr_per_rotation: true, vessel_inr_per_day: true, no_deco_table_min: false, labour_inr_per_day: true },
     },
     surface_supplied_air: {
       name: 'surface_supplied_air',
@@ -77,8 +78,8 @@ const DEFAULT_CFG = {
       safety_stop_min: 3,
       deco_h_per_rotation: [[40, 0.1], [50, 0.75]],
       equipment_inr_per_rotation: [0, 0],
-      spread_inr_per_day: [40000, 150000],
-      vessel_inr_per_day: [40000, 150000],
+      spread_inr_per_day: [35000, 75000],
+      vessel_inr_per_day: [0, 0],
       gas_inr_per_rotation: [0, 0],
       max_item_kg: 500,
       risk: 'high',
@@ -98,9 +99,9 @@ const DEFAULT_CFG = {
       safety_stop_min: 0,
       deco_h_per_rotation: [[75, 2.0], [100, 4.0]],
       equipment_inr_per_rotation: [0, 0],
-      spread_inr_per_day: [300000, 1000000],
-      vessel_inr_per_day: [300000, 1000000],
-      gas_inr_per_rotation: [20000, 60000],
+      spread_inr_per_day: [150000, 300000],
+      vessel_inr_per_day: [0, 0],
+      gas_inr_per_rotation: [10000, 25000],
       max_item_kg: 1000,
       risk: 'very_high',
       verified: { depth_m: true },
@@ -111,12 +112,12 @@ const DEFAULT_CFG = {
       kind: 'robotics',
       depth_m: [0, 100],
       roles: ['rov_pilot', 'tender'],
-      labour_excluded_roles: ['rov_pilot'],
+      labour_excluded_roles: ['rov_pilot', 'tender'],
       max_item_kg: 5,
       productive_h_per_day: 6,
       descent_m_per_min: 30,
-      spread_inr_per_day: [25000, 75000],
-      vessel_inr_per_day: [5000, 25000],
+      spread_inr_per_day: [25000, 25000],
+      vessel_inr_per_day: [0, 0],
       risk: 'low',
       verified: { depth_m: true, spread_inr_per_day: true, vessel_inr_per_day: true },
     },
@@ -127,26 +128,28 @@ const DEFAULT_CFG = {
       depth_m: [0, 300],
       max_item_kg: 25,
       roles: ['rov_pilot', 'rov_copilot', 'rov_engineer'],
+      labour_excluded_roles: ['rov_pilot', 'rov_copilot', 'rov_engineer'],
       productive_h_per_day: 8,
       descent_m_per_min: 30,
-      spread_inr_per_day: [75000, 200000],
-      vessel_inr_per_day: [40000, 150000],
+      spread_inr_per_day: [25000, 25000],
+      vessel_inr_per_day: [0, 0],
       risk: 'low',
-      verified: { depth_m: true },
+      verified: { depth_m: true, spread_inr_per_day: true },
     },
     light_work_rov: {
       name: 'light_work_rov',
-      label: 'Light Work-Class ROV',
+      label: 'Light Work-Class ROV (500m)',
       kind: 'robotics',
-      depth_m: [0, 1000],
+      depth_m: [0, 500],
       roles: ['rov_pilot', 'rov_copilot', 'rov_engineer', 'tender'],
+      labour_excluded_roles: ['rov_pilot', 'rov_copilot', 'rov_engineer', 'tender'],
       max_item_kg: 100,
       productive_h_per_day: 12,
       descent_m_per_min: 30,
-      spread_inr_per_day: [150000, 300000],
-      vessel_inr_per_day: [40000, 150000],
+      spread_inr_per_day: [55000, 55000],
+      vessel_inr_per_day: [0, 0],
       risk: 'low',
-      verified: { depth_m: true },
+      verified: { depth_m: true, spread_inr_per_day: true },
     },
     work_class_rov: {
       name: 'work_class_rov',
@@ -155,12 +158,13 @@ const DEFAULT_CFG = {
       depth_m: [0, 3000],
       max_item_kg: 1000,
       roles: ['rov_pilot', 'rov_pilot', 'rov_copilot', 'rov_copilot', 'rov_engineer', 'rov_engineer'],
+      labour_excluded_roles: ['rov_pilot', 'rov_pilot', 'rov_copilot', 'rov_copilot', 'rov_engineer', 'rov_engineer'],
       productive_h_per_day: 20,
       descent_m_per_min: 30,
-      spread_inr_per_day: [250000, 600000],
-      vessel_inr_per_day: [1000000, 4000000],
+      spread_inr_per_day: [150000, 190000],
+      vessel_inr_per_day: [0, 0],
       risk: 'low',
-      verified: { depth_m: true },
+      verified: { depth_m: true, spread_inr_per_day: true },
     },
   },
 }
@@ -321,13 +325,27 @@ function runLocalOptimizer(depth, detections, cfg, distKm = 25, depthSource = 's
       }
 
       const vessel = days * m.vessel_inr_per_day[i]
-      const labour = days * labourDay
+      const labour = days * (m.labour_inr_per_day ? m.labour_inr_per_day[i] : labourDay)
       const mob = g.mobilization_base_inr + distKm * g.transit_cost_per_km_inr
       const disp = Math.max(g.disposal_min_inr, kg * g.disposal_inr_per_kg[i])
       const sub = labour + equip + vessel + mob + disp
       const total = Math.round(sub * (1 + g.contingency_pct))
 
-      return { days, labour, equipment: equip, vessel, mobilization: mob, disposal: Math.round(disp), subtotal: sub, total, rotations: rot, bottomTimeH: bt, overheadH: overhead, transitH: transit, productiveH: m.productive_h_per_day }
+      return {
+        days,
+        labour,
+        equipment: equip,
+        vessel,
+        mobilization: mob,
+        disposal: Math.round(disp),
+        subtotal: sub,
+        total,
+        rotations: rot,
+        bottomTimeH: Number(bt.toFixed(2)),
+        overheadH: Number(overhead.toFixed(2)),
+        transitH: Number(transit.toFixed(2)),
+        productiveH: m.productive_h_per_day
+      }
     })
 
     const modeResult = {
@@ -1180,14 +1198,14 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
 
                     {/* Rotations / Sorties conditional display */}
                     <div style={{ background: isHuman ? '#f0fdf4' : '#eff6ff', border: isHuman ? '1.5px solid #86efac' : '1.5px solid #bfdbfe', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                         <span style={{ fontSize: 12, fontWeight: 800, color: isHuman ? '#166534' : '#1e40af' }}>
                           {isHuman ? '🤿 Diver Rotations & Bottom Time' : '🤖 Subsea ROV Sorties & Duty Cycles'}
                         </span>
                         <strong style={{ fontSize: 12, color: isHuman ? '#14532d' : '#1e3a8a' }}>
                           {isHuman
-                            ? `${recM.min?.rotations}–${recM.max?.rotations} Rotations (${recM.min?.bottomTimeH}h BT, ${recM.min?.overheadH}h overhead)`
-                            : `${m.daysMin}–${m.daysMax} Days (Transit: ${recM.min?.transitH}h/day, Productive: ${recM.min?.productiveH}h/day)`}
+                            ? `${recM.min?.rotations}–${recM.max?.rotations} Rotations (${Number(recM.min?.bottomTimeH || 0).toFixed(2)}h BT, ${Number(recM.min?.overheadH || 0).toFixed(2)}h overhead)`
+                            : `${m.daysMin}–${m.daysMax} Days (Transit: ${Number(recM.min?.transitH || 0).toFixed(2)}h/day, Productive: ${Number(recM.min?.productiveH || 0).toFixed(2)}h/day)`}
                         </strong>
                       </div>
                     </div>
@@ -1215,7 +1233,7 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>Mobilization &amp; Transit (25 km base):</span>
+                        <span style={{ fontSize: 12, color: '#64748b' }}>Mobilization &amp; Transit ({cfg.global?.default_distance_km ? `${cfg.global.default_distance_km} km base` : 'Direct Base Rate'}):</span>
                         <strong style={{ fontSize: 12, color: '#1e293b' }}>
                           ₹{m.mobMin?.toLocaleString('en-IN')} &ndash; ₹{m.mobMax?.toLocaleString('en-IN')}
                         </strong>
@@ -1232,7 +1250,11 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 14px', background: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: 8, marginTop: 4 }}>
                         <div>
                           <span style={{ fontSize: 12, color: '#1d4ed8', fontWeight: 800, display: 'block' }}>TOTAL PROJECTED BUDGET (INR):</span>
-                          <span style={{ fontSize: 10, color: '#60a5fa' }}>Includes 20% Contingency Buffer</span>
+                          <span style={{ fontSize: 10, color: '#60a5fa' }}>
+                            {cfg.global?.contingency_pct > 0
+                              ? `Includes ${Math.round(cfg.global.contingency_pct * 100)}% Contingency Buffer`
+                              : 'Direct Operational Day Rates'}
+                          </span>
                         </div>
                         <span style={{ fontSize: 16, color: '#1e3a8a', fontWeight: 900 }}>
                           ₹{m.minCost?.toLocaleString('en-IN')} &ndash; ₹{m.maxCost?.toLocaleString('en-IN')}
