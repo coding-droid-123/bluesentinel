@@ -11,7 +11,6 @@ Supports:
 import base64
 import io
 import os
-import subprocess
 import sys
 import time
 import uuid
@@ -22,10 +21,18 @@ import asyncio
 import json
 import requests as http_requests
 import numpy as np
-from PIL import Image, ImageDraw
-import torch
-import torch.nn as nn
-import torchvision.transforms as T
+from PIL import Image
+try:
+    import torch
+    import torch.nn as nn
+    import torchvision.transforms as T
+    TORCH_AVAILABLE = True
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    T = None  # type: ignore[assignment]
+    TORCH_AVAILABLE = False
+    print("Notice: PyTorch not installed. ONNX Runtime will be used (required).")
 from fastapi import (
     FastAPI,
     UploadFile,
@@ -55,14 +62,8 @@ from models import (
     CleanupPlan,
 )
 from batch_processor import (
-    CLASS_WEIGHT,
-    DEFAULT_WEIGHT,
-    GHOST_GEAR,
-    ANIMALS,
-    ALERT_PILE_THRESHOLD,
     DEFAULT_WINDOW_SIZE,
     DEFAULT_GAP_THRESHOLD,
-    SCORE_THRESHOLDS,
     parse_filename_zone_and_frame,
     ZoneTracker,
     AlertEvaluator,
@@ -93,7 +94,6 @@ CONFIG_NAME = "dfine_hgnetv2_s_trashcan.yml"
 CKPT_REPO = "coding-droid-123/trashcan-dfine"
 CKPT_FILE = "best_stg2.pth"
 ONNX_FILE = "bs-s.onnx"
-HF_CONFIG_BASE = "https://huggingface.co/spaces/coding-droid-123/BlueSentinel/raw/main"
 
 UPLOADS_DIR = (BACKEND_DIR / "uploads").resolve()
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -153,27 +153,30 @@ def _get_severity(cls_name: str) -> str:
 
 CONFIDENCE_THRESHOLD = 0.4
 INFER_SIZE = 640
-IMAGE_TRANSFORMS = T.Compose([T.Resize((INFER_SIZE, INFER_SIZE)), T.ToTensor()])
+IMAGE_TRANSFORMS = T.Compose([T.Resize((INFER_SIZE, INFER_SIZE)), T.ToTensor()]) if TORCH_AVAILABLE else None
 
 # Global in-memory model instances
 ONNX_SESSION: Any = None
-TORCH_MODEL: nn.Module | None = None
-DEVICE: torch.device | None = None
+TORCH_MODEL: Any = None
+DEVICE: Any = None
 CURRENT_ENGINE_TYPE = "None"
 CKPT_PATH: str | None = None
 
 
-class RTDETRWrapper(nn.Module):
-    """In-memory wrapper for deployed PyTorch RT-DETRv4 model + postprocessor."""
+if TORCH_AVAILABLE:
+    class RTDETRWrapper(nn.Module):
+        """In-memory wrapper for deployed PyTorch RT-DETRv4 model + postprocessor."""
 
-    def __init__(self, model: nn.Module, postprocessor: nn.Module):
-        super().__init__()
-        self.model = model
-        self.postprocessor = postprocessor
+        def __init__(self, model: nn.Module, postprocessor: nn.Module):
+            super().__init__()
+            self.model = model
+            self.postprocessor = postprocessor
 
-    def forward(self, images, orig_target_sizes):
-        outputs = self.model(images)
-        return self.postprocessor(outputs, orig_target_sizes)
+        def forward(self, images, orig_target_sizes):
+            outputs = self.model(images)
+            return self.postprocessor(outputs, orig_target_sizes)
+else:
+    RTDETRWrapper = None  # type: ignore[assignment,misc]
 
 
 # ---------------------------------------------------------------------------
@@ -209,6 +212,10 @@ def _load_onnx_session():
 def _load_pytorch_model():
     """Fallback: Load PyTorch architecture and weights directly into RAM/VRAM."""
     global TORCH_MODEL, DEVICE, CURRENT_ENGINE_TYPE
+
+    if not TORCH_AVAILABLE:
+        print("PyTorch not installed — cannot load PyTorch fallback model. Install ONNX Runtime instead.")
+        return
 
     if str(REPO_DIR) not in sys.path:
         sys.path.insert(0, str(REPO_DIR))
@@ -1076,8 +1083,6 @@ from cleanup_optimizer import (
     optimize_cleanup,
     GLOBAL_ASSUMPTIONS,
     get_assumptions_version,
-    normalize_class_name,
-    load_default_assumptions,
 )
 import copy
 

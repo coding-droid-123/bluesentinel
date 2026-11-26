@@ -82,10 +82,10 @@ export default function HomePage({ onFileSelect, onNavigate }) {
 
       {/* FEATURE CARDS */}
       <section style={{ background: '#ddeaf2', padding: '40px 32px 0' }}>
-        <div style={{ maxWidth: 1100, margin: '0 270px' }}>
+        <div className="home-how-inner">
           <p className="home-how-label">CAPABILITIES</p>
           <h2 className="home-how-title" style={{ marginBottom: 20 }}>Blue Sentinel Core Workflows</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 20 }}>
+          <div className="home-cards-grid">
             {[
               {
                 icon: '🎥',
@@ -172,7 +172,7 @@ export default function HomePage({ onFileSelect, onNavigate }) {
 
       <footer className="home-footer">
         <p className="home-footer-title">Blue Sentinel &mdash; Marine Debris Detection &amp; Ecological Audit System</p>
-        <p className="home-footer-sub">RT-DETRv4 &middot; HGNetV2-L &middot; TrashCan Dataset &middot; J-EDI &middot; JAMSTEC DARWIN</p>
+        <p className="home-footer-sub">RT-DETRv4 &middot; HGNetV2-S &middot; TrashCan Dataset &middot; J-EDI &middot; JAMSTEC DARWIN</p>
       </footer>
     </div>
   )

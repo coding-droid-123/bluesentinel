@@ -433,9 +433,7 @@ function round2(v) {
 
 export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) {
   const [cfg, setCfg] = useState(DEFAULT_CFG)
-  const [assumptionsVersion, setAssumptionsVersion] = useState('v-default')
-  const [showAssumptions, setShowAssumptions] = useState(false)
-  const [isDbConnected, setIsDbConnected] = useState(false)
+  const [, setIsDbConnected] = useState(false)
   const [areas, setAreas] = useState(() => {
     try {
       const saved = sessionStorage.getItem('bluesentinel_cleanup_areas')
@@ -458,7 +456,6 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
       .then((data) => {
         if (data && data.assumptions) {
           setCfg(data.assumptions)
-          setAssumptionsVersion(data.version || 'v-live')
         }
       })
       .catch((err) => console.warn('Could not fetch remote assumptions:', err))
@@ -638,45 +635,15 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
     if (!area || !area.metrics) return
     const m = area.metrics
     const recM = m.recDetails || {}
-    const isHuman = recM.kind === 'human'
-    const opTitle = isHuman
-      ? `COMMERCIAL DIVER OPERATIONS MANIFEST (${m.depth}m DEPTH · ${recM.label})`
-      : `SUBSEA ROBOTICS DEPLOYMENT ORDER (${m.depth}m DEPTH · ${recM.label})`
-
     const text = [
-      `========================================================================`,
-      `BLUE SENTINEL ${opTitle}`,
-      `Assumptions Version: ${assumptionsVersion}`,
-      `Target Zone: ${area.name}`,
-      `Survey Location: ${area.location}`,
-      `Operating Depth: ${m.depth} meters (${area.isSimulated ? 'Simulated Depth' : (area.depthSource || 'Bathymetry Service')})`,
-      `Recommended Mode: ${recM.label || m.recommended} [Risk: ${String(recM.risk).toUpperCase()}]`,
-      `Crew Required: ${recM.crew} Technical Personnel (${(recM.roles || []).join(', ')})`,
-      `Date/Time: ${new Date().toLocaleString()}`,
-      `========================================================================`,
-      `1. DEBRIS INVENTORY & HOURLY DEMAND:`,
-      ...m.itemSummary.map((i) => ` - ${i.label}: ${i.min}–${i.max} items | Labour: ${i.subtotalHours} | Mass: ${i.subtotalKg} | Tooling: ${i.tools.join(', ')}`),
-      ` Total Item Labour Window: ${m.itemHours[0]}–${m.itemHours[1]} hours`,
-      ` Total Subsea Debris Mass: ${m.debrisKg[0]}–${m.debrisKg[1]} kg`,
-      `------------------------------------------------------------------------`,
-      `2. OPERATIONAL LOGISTICS & ROTATIONS:`,
-      ` - Mode Kind: ${recM.kind === 'human' ? 'Commercial Human Diving' : 'Subsea Unmanned Robotics (ROV)'}`,
-      ` - Mission Duration: ${m.daysMin}–${m.daysMax} Days`,
-      isHuman
-        ? ` - Diver Rotations: ${recM.min?.rotations}–${recM.max?.rotations} Rotations (Bottom time: ${recM.min?.bottomTimeH}h, Overhead: ${recM.min?.overheadH}h/rot)`
-        : ` - ROV Sorties: ${m.daysMin}–${m.daysMax} Days (Transit: ${recM.min?.transitH}h/day, Productive window: ${recM.min?.productiveH}h/day)`,
-      `------------------------------------------------------------------------`,
-      `3. LINE-BY-LINE BUDGET BREAKDOWN (Parametric Estimate - INR):`,
-      ` - Labour Cost (${recM.crew} crew full shift): ₹${m.laborMin.toLocaleString('en-IN')} – ₹${m.laborMax.toLocaleString('en-IN')}`,
-      ` - Equipment & Spread Rate: ₹${m.equipMin.toLocaleString('en-IN')} – ₹${m.equipMax.toLocaleString('en-IN')}`,
-      ` - Support Vessel Charter: ₹${m.vesselMin.toLocaleString('en-IN')} – ₹${m.vesselMax.toLocaleString('en-IN')}`,
-      ` - Base Mobilization & Transit: ₹${m.mobMin.toLocaleString('en-IN')} – ₹${m.mobMax.toLocaleString('en-IN')}`,
-      ` - Debris Disposal & Processing: ₹${m.dispMin.toLocaleString('en-IN')} – ₹${m.dispMax.toLocaleString('en-IN')}`,
-      ` - Contingency Buffer (20%): ₹${Math.round(m.minCost - (m.minCost / 1.2)).toLocaleString('en-IN')} – ₹${Math.round(m.maxCost - (m.maxCost / 1.2)).toLocaleString('en-IN')}`,
-      ` TOTAL PROJECTED BUDGET: ₹${m.minCost.toLocaleString('en-IN')} – ₹${m.maxCost.toLocaleString('en-IN')} INR`,
-      `------------------------------------------------------------------------`,
-      `DISCLAIMER: Budgeting estimate only, not dive planning; decompression figures are placeholders.`,
-      `========================================================================`,
+      `BLUE SENTINEL — CLEANUP ESTIMATE SUMMARY`,
+      `Target: ${area.name}`,
+      `Location: ${area.location}`,
+      `Operating Depth: ${m.depth}m`,
+      `Recommended Mode: ${recM.label || m.recommended} (${String(recM.risk || 'low').toUpperCase()} RISK)`,
+      `Duration & Crew: ${m.daysMin}–${m.daysMax} Days · ${recM.crew || 3} Personnel`,
+      `Estimated Debris Mass: ${m.debrisKg[0]}–${m.debrisKg[1]} kg`,
+      `Estimated Budget: ₹${m.minCost?.toLocaleString('en-IN')} – ₹${m.maxCost?.toLocaleString('en-IN')} INR`,
     ].join('\n')
 
     navigator.clipboard.writeText(text).then(() => {
@@ -709,15 +676,13 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
         <div className="home-hero-inner">
           <div className="home-badge">
             <span className="home-badge-dot" />
-            CLEANUP COST &amp; IMPACT OPTIMIZER &nbsp;&middot;&nbsp; DECISION SUPPORT
+            CLEANUP ESTIMATOR
           </div>
           <h1 className="home-hero-title" style={{ fontSize: 'clamp(26px,4vw,40px)', marginBottom: 8 }}>
-            Cleanup Logistics Optimizer<br />
-            <em className="home-hero-italic">Multi-Mode Subsea Economics Engine</em>
+            Cleanup Estimator
           </h1>
-          <p style={{ color: 'rgba(255,255,255,0.76)', fontSize: 14, maxWidth: 640 }}>
-            Parametric recovery planning matching seafloor depth, debris payloads, and certified operational modes.
-            Evaluates human diving tiers (0–100m application scope limit; saturation diving operates deeper) and subsea ROV spreads (up to 3000m) with full vessel and disposal costing.
+          <p style={{ color: 'rgba(255,255,255,0.76)', fontSize: 14, maxWidth: 580 }}>
+            Recommended deployment mode, crew size, timeline, and estimated budget for surveyed debris targets.
           </p>
         </div>
       </section>
@@ -744,7 +709,7 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
                 {target.name || 'Underwater Debris Cluster Queued for Logistics Allocation'}
               </p>
               <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', margin: 0 }}>
-                {target.location || 'Surveyed marine sector'} &bull; Operating Depth: {target.depth ?? 'Surface'}m
+                {target.location || 'Surveyed marine sector'} &bull; Depth: {target.depth ?? 'Surface'}m
               </p>
             </div>
             <button
@@ -769,123 +734,24 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h2 className="home-how-title" style={{ margin: 0, fontSize: 22 }}>
-                {ranked.length > 0 ? `${ranked.length} Surveyed ${ranked.length === 1 ? 'Target' : 'Targets'} \u2014 Multi-Mode Feasibility & Budgeting` : 'Cleanup Logistics & Cost Optimizer'}
+                {ranked.length > 0 ? `${ranked.length} Surveyed ${ranked.length === 1 ? 'Target' : 'Targets'}` : 'Cleanup Estimates'}
               </h2>
-              <p className="home-card-desc" style={{ marginTop: 4, fontSize: 13 }}>
-                Select a target to inspect the live Mode Comparison Matrix, line-by-line cost equation, and contractor quote notices.
-              </p>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 6, background: '#fff', border: '1px solid #cbd5e1', color: '#475569' }}>
-                Assumptions: <strong style={{ color: '#0284c7' }}>{assumptionsVersion}</strong>
-              </span>
-              {ranked.length > 0 && (
-                <button
-                  onClick={() => {
-                    setAreas([])
-                    setSelectedId(null)
-                    try { sessionStorage.removeItem('bluesentinel_cleanup_areas') } catch {}
-                    if (onClearTarget) onClearTarget()
-                  }}
-                  style={{ background: '#fff', border: '1.5px solid #fca5a5', color: '#b91c1c', fontWeight: 600, fontSize: 13, padding: '8px 14px', borderRadius: 10, cursor: 'pointer' }}
-                >
-                  🗑 Clear Queue
-                </button>
-              )}
+            {ranked.length > 0 && (
               <button
-                onClick={() => setShowAssumptions(!showAssumptions)}
-                style={{
-                  background: showAssumptions ? '#0c2340' : '#fff',
-                  border: '1.5px solid #a8cfe0',
-                  color: showAssumptions ? '#fff' : '#1a4a6a',
-                  fontWeight: 600,
-                  fontSize: 13,
-                  padding: '8px 16px',
-                  borderRadius: 10,
-                  cursor: 'pointer',
-                  transition: 'all 0.18s',
+                onClick={() => {
+                  setAreas([])
+                  setSelectedId(null)
+                  try { sessionStorage.removeItem('bluesentinel_cleanup_areas') } catch {}
+                  if (onClearTarget) onClearTarget()
                 }}
+                style={{ background: '#fff', border: '1.5px solid #fca5a5', color: '#b91c1c', fontWeight: 600, fontSize: 13, padding: '8px 14px', borderRadius: 10, cursor: 'pointer' }}
               >
-                {showAssumptions ? '✕ Close Assumptions' : '⚙ Edit Assumptions'}
+                🗑 Clear Queue
               </button>
-            </div>
+            )}
           </div>
-
-          {/* Edit Assumptions Drawer */}
-          {showAssumptions && (
-            <div className="home-card" style={{ padding: 24, marginBottom: 20, background: '#fff', borderRadius: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                <div>
-                  <h4 style={{ fontSize: 16, fontWeight: 800, color: '#0f2030', margin: 0 }}>Operational Assumptions Config ({assumptionsVersion})</h4>
-                  <p style={{ fontSize: 12, color: '#64748b', margin: '4px 0 0' }}>Single source of truth: all rate edits update real-time model bounds and export manifests.</p>
-                </div>
-                <button
-                  onClick={() => {
-                    fetch(`${API_BASE_URL}/cleanup/assumptions/reset`, { method: 'POST' })
-                      .then((r) => r.json())
-                      .then((d) => {
-                        if (d.assumptions) {
-                          setCfg(d.assumptions)
-                          setAssumptionsVersion(d.version)
-                        }
-                      })
-                  }}
-                  style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#334155', padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-                >
-                  🔄 Reset Defaults
-                </button>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
-                {Object.entries(cfg.debris_classes || {}).map(([cls, def]) => (
-                  <div key={cls} style={{ background: '#f8fbfd', border: '1px solid #e0eef5', borderRadius: 10, padding: 12 }}>
-                    <p style={{ fontSize: 12, fontWeight: 700, color: '#1a4a6a', marginBottom: 6 }}>{def.label || cls}</p>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: 10, color: '#64748b' }}>Min h</label>
-                        <input
-                          type="number"
-                          step="0.05"
-                          value={def.h[0]}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0
-                            setCfg((prev) => ({
-                              ...prev,
-                              debris_classes: {
-                                ...prev.debris_classes,
-                                [cls]: { ...prev.debris_classes[cls], h: [val, prev.debris_classes[cls].h[1]] },
-                              },
-                            }))
-                          }}
-                          style={{ width: '100%', border: '1px solid #cbd5e1', borderRadius: 4, padding: '4px 6px', fontSize: 11 }}
-                        />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: 10, color: '#64748b' }}>Max h</label>
-                        <input
-                          type="number"
-                          step="0.05"
-                          value={def.h[1]}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0
-                            setCfg((prev) => ({
-                              ...prev,
-                              debris_classes: {
-                                ...prev.debris_classes,
-                                [cls]: { ...prev.debris_classes[cls], h: [prev.debris_classes[cls].h[0], val] },
-                              },
-                            }))
-                          }}
-                          style={{ width: '100%', border: '1px solid #cbd5e1', borderRadius: 4, padding: '4px 6px', fontSize: 11 }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Target Cards Grid or Empty State */}
           {ranked.length === 0 ? (
@@ -941,19 +807,15 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
                       {area.location}
                     </p>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#475569' }}>
-                        <span>Labour Demand:</span>
-                        <strong>{m.itemHours[0]}–{m.itemHours[1]} h ({m.debrisKg[0]}–{m.debrisKg[1]} kg)</strong>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#475569' }}>
+                        <span>Duration &amp; Crew</span>
+                        <strong>{m.daysMin}–{m.daysMax} Days · {recM.crew || 3} Crew</strong>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#475569' }}>
-                        <span>Staffing:</span>
-                        <strong>{recM.crew || 3} Personnel · {m.daysMin}–{m.daysMax} Days</strong>
-                      </div>
-                      <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '8px 10px', marginTop: 4 }}>
-                        <span style={{ fontSize: 10, color: '#1d4ed8', fontWeight: 700, display: 'block' }}>PROJECTED COST (INR)</span>
+                      <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '8px 10px' }}>
+                        <span style={{ fontSize: 10, color: '#1d4ed8', fontWeight: 700, display: 'block' }}>ESTIMATED COST (INR)</span>
                         <strong style={{ fontSize: 15, color: '#1e3a8a' }}>
-                          ₹{m.minCost?.toLocaleString('en-IN')}&ndash;₹{m.maxCost?.toLocaleString('en-IN')}
+                          {m.minCost != null ? `₹${m.minCost.toLocaleString('en-IN')} – ₹${m.maxCost.toLocaleString('en-IN')}` : 'Out of scope'}
                         </strong>
                       </div>
                     </div>
@@ -1046,277 +908,85 @@ export default function CleanupOptimizer({ onNavigate, target, onClearTarget }) 
                   </div>
                 )}
 
-                {/* ── MODE COMPARISON TABLE (Step 4 Requirement) ── */}
-                <div style={{ marginBottom: 24 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <h4 style={{ fontSize: 14, fontWeight: 800, color: '#0f2030', margin: 0 }}>
-                      Operational Mode Comparison Matrix ({selectedArea.depth}m Operating Depth)
-                    </h4>
-                    <span style={{ fontSize: 11, color: '#64748b' }}>
-                      Compares all 7 commercial diving and subsea robotics tiers
-                    </span>
+                {/* Final Output Summary Grid */}
+                {m.isOutOfScope || m.isNoFeasible ? (
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: 20, marginBottom: 20, color: '#991b1b', fontSize: 13, fontWeight: 600 }}>
+                    No standard deployment mode is feasible for {m.depth}m depth / {m.heaviest} kg payload. Specialized heavy salvage vessel required.
                   </div>
-
-                  <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: 10 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                      <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: '1px solid #cbd5e1', textAlign: 'left', color: '#475569' }}>
-                          <th style={{ padding: '10px 14px' }}>Deployment Mode</th>
-                          <th style={{ padding: '10px 14px' }}>Category</th>
-                          <th style={{ padding: '10px 14px' }}>Risk Rating</th>
-                          <th style={{ padding: '10px 14px' }}>Crew</th>
-                          <th style={{ padding: '10px 14px' }}>Duration</th>
-                          <th style={{ padding: '10px 14px' }}>Cost Range (INR / ₹)</th>
-                          <th style={{ padding: '10px 14px', textAlign: 'right' }}>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {m.allModesComparison.map((comp) => {
-                          const isRec = comp.mode === m.recommended
-                          const rChip = getRiskChipStyle(comp.risk)
-
-                          return (
-                            <tr
-                              key={comp.mode}
-                              style={{
-                                borderBottom: '1px solid #f1f5f9',
-                                background: isRec ? '#ecfdf5' : comp.isFeasible ? '#fff' : '#f8fafc',
-                                opacity: comp.isFeasible ? 1 : 0.65,
-                              }}
-                            >
-                              <td style={{ padding: '10px 14px', fontWeight: isRec ? 800 : 600, color: isRec ? '#065f46' : '#1e293b' }}>
-                                {comp.kind === 'human' ? '🤿' : '🤖'} {comp.label}
-                              </td>
-                              <td style={{ padding: '10px 14px', color: '#64748b' }}>
-                                {comp.kind === 'human' ? 'Commercial Diver' : 'Subsea Robotics'}
-                              </td>
-                              <td style={{ padding: '10px 14px' }}>
-                                <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 5, ...rChip }}>
-                                  {String(comp.risk).toUpperCase()}
-                                </span>
-                              </td>
-                              <td style={{ padding: '10px 14px', color: '#1e293b', fontWeight: 600 }}>
-                                {comp.crew} Personnel
-                              </td>
-                              <td style={{ padding: '10px 14px', color: '#475569' }}>
-                                {comp.isFeasible ? `${comp.min.days}–${comp.max.days} Days` : '—'}
-                              </td>
-                              <td style={{ padding: '10px 14px', fontWeight: 700, color: isRec ? '#047857' : '#1e293b' }}>
-                                {comp.isFeasible ? `₹${comp.min.total.toLocaleString('en-IN')} – ₹${comp.max.total.toLocaleString('en-IN')}` : '—'}
-                              </td>
-                              <td style={{ padding: '10px 14px', textAlign: 'right' }}>
-                                {isRec ? (
-                                  <span style={{ background: '#10b981', color: '#fff', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 6 }}>
-                                    ★ RECOMMENDED
-                                  </span>
-                                ) : comp.isFeasible ? (
-                                  <span style={{ color: '#0284c7', fontSize: 11, fontWeight: 700 }}>Feasible</span>
-                                ) : (
-                                  <span style={{ color: '#94a3b8', fontSize: 11 }} title={comp.excludeReason}>
-                                    {comp.excludeReason ? comp.excludeReason.slice(0, 32) + '…' : 'Ineligible'}
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* ── TWO-COLUMN DETAILED LOGISTICS & BREAKDOWN ── */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
-
-                  {/* Left Column: Itemized Debris & Tooling Manifest */}
-                  <div>
-                    <h4 style={{ fontSize: 14, fontWeight: 800, color: '#0f2030', marginBottom: 12 }}>
-                      1. Debris Inventory &amp; Hourly Demand
-                    </h4>
-                    <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: 10, marginBottom: 16 }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                        <thead>
-                          <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
-                            <th style={{ padding: '8px 12px' }}>Debris Item</th>
-                            <th style={{ padding: '8px 12px' }}>Count</th>
-                            <th style={{ padding: '8px 12px' }}>Labor Demand</th>
-                            <th style={{ padding: '8px 12px' }}>Tooling Required</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {m.itemSummary.map((item, idx) => (
-                            <tr key={idx} style={{ borderBottom: idx < m.itemSummary.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-                              <td style={{ padding: '9px 12px', fontWeight: 600, color: '#1e293b' }}>{item.label}</td>
-                              <td style={{ padding: '9px 12px', color: '#0284c7', fontWeight: 700 }}>{item.min}&ndash;{item.max}</td>
-                              <td style={{ padding: '9px 12px', color: '#334155', fontWeight: 600 }}>{item.subtotalHours}</td>
-                              <td style={{ padding: '9px 12px', color: '#64748b', fontSize: 11 }}>{item.tools.join(', ')}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+                    <div style={{ background: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: 12, padding: '16px 18px' }}>
+                      <span style={{ fontSize: 11, color: '#1d4ed8', fontWeight: 700, display: 'block', marginBottom: 6 }}>ESTIMATED BUDGET (INR)</span>
+                      <strong style={{ fontSize: 20, color: '#1e3a8a', fontWeight: 900 }}>
+                        ₹{m.minCost?.toLocaleString('en-IN')} &ndash; ₹{m.maxCost?.toLocaleString('en-IN')}
+                      </strong>
                     </div>
 
-                    <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 10, padding: 14 }}>
-                      <h5 style={{ fontSize: 12, fontWeight: 800, color: '#1e293b', margin: '0 0 6px' }}>
-                        Required Tooling &amp; Spread Hardware:
-                      </h5>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {isHuman ? (
-                          <>
-                            <span style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                              🤿 Diver Comm Umbilical
-                            </span>
-                            <span style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                              🎈 Inflatable Lift Bags (100–500kg)
-                            </span>
-                            <span style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                              ✂️ Hydraulic Wire/Net Shears
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                              🤖 Heavy Hydraulic Manipulator Arm
-                            </span>
-                            <span style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                              🧺 Subsea Recovery Basket
-                            </span>
-                            <span style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                              📡 Ultra-Short Baseline (USBL) Tracking
-                            </span>
-                          </>
-                        )}
-                      </div>
+                    <div style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', borderRadius: 12, padding: '16px 18px' }}>
+                      <span style={{ fontSize: 11, color: '#15803d', fontWeight: 700, display: 'block', marginBottom: 6 }}>RECOMMENDED MODE</span>
+                      <strong style={{ fontSize: 16, color: '#14532d', fontWeight: 800 }}>
+                        {isHuman ? '🤿' : '🤖'} {recM.label || m.recommended}
+                      </strong>
+                    </div>
+
+                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '16px 18px' }}>
+                      <span style={{ fontSize: 11, color: '#64748b', fontWeight: 700, display: 'block', marginBottom: 6 }}>DURATION &amp; CREW</span>
+                      <strong style={{ fontSize: 17, color: '#0f2030', fontWeight: 800 }}>
+                        {m.daysMin}&ndash;{m.daysMax} Days &middot; {recM.crew || 3} Personnel
+                      </strong>
+                    </div>
+
+                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '16px 18px' }}>
+                      <span style={{ fontSize: 11, color: '#64748b', fontWeight: 700, display: 'block', marginBottom: 6 }}>ESTIMATED DEBRIS MASS</span>
+                      <strong style={{ fontSize: 17, color: '#0f2030', fontWeight: 800 }}>
+                        {m.debrisKg[0]}&ndash;{m.debrisKg[1]} kg
+                      </strong>
                     </div>
                   </div>
+                )}
 
-                  {/* Right Column: Line-by-Line Economics & Rotations */}
-                  <div>
-                    <h4 style={{ fontSize: 14, fontWeight: 800, color: '#0f2030', marginBottom: 12 }}>
-                      2. Line-by-Line Budget Breakdown &amp; Duty Cycles
-                    </h4>
-
-                    {/* Rotations / Sorties conditional display */}
-                    <div style={{ background: isHuman ? '#f0fdf4' : '#eff6ff', border: isHuman ? '1.5px solid #86efac' : '1.5px solid #bfdbfe', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: isHuman ? '#166534' : '#1e40af' }}>
-                          {isHuman ? '🤿 Diver Rotations & Bottom Time' : '🤖 Subsea ROV Sorties & Duty Cycles'}
-                        </span>
-                        <strong style={{ fontSize: 12, color: isHuman ? '#14532d' : '#1e3a8a' }}>
-                          {isHuman
-                            ? `${recM.min?.rotations}–${recM.max?.rotations} Rotations (${Number(recM.min?.bottomTimeH || 0).toFixed(2)}h BT, ${Number(recM.min?.overheadH || 0).toFixed(2)}h overhead)`
-                            : `${m.daysMin}–${m.daysMax} Days (Transit: ${Number(recM.min?.transitH || 0).toFixed(2)}h/day, Productive: ${Number(recM.min?.productiveH || 0).toFixed(2)}h/day)`}
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>Labour Cost (Full Shift Pay · {recM.crew} Crew):</span>
-                        <strong style={{ fontSize: 12, color: '#1e293b' }}>
-                          ₹{m.laborMin?.toLocaleString('en-IN')} &ndash; ₹{m.laborMax?.toLocaleString('en-IN')}
-                        </strong>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>Equipment &amp; Tooling Spread:</span>
-                        <strong style={{ fontSize: 12, color: '#1e293b' }}>
-                          ₹{m.equipMin?.toLocaleString('en-IN')} &ndash; ₹{m.equipMax?.toLocaleString('en-IN')}
-                        </strong>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>Support Vessel Day Charter:</span>
-                        <strong style={{ fontSize: 12, color: '#1e293b' }}>
-                          ₹{m.vesselMin?.toLocaleString('en-IN')} &ndash; ₹{m.vesselMax?.toLocaleString('en-IN')}
-                        </strong>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>Mobilization &amp; Transit ({cfg.global?.default_distance_km ? `${cfg.global.default_distance_km} km base` : 'Direct Base Rate'}):</span>
-                        <strong style={{ fontSize: 12, color: '#1e293b' }}>
-                          ₹{m.mobMin?.toLocaleString('en-IN')} &ndash; ₹{m.mobMax?.toLocaleString('en-IN')}
-                        </strong>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>Debris Disposal &amp; Hazmat Processing:</span>
-                        <strong style={{ fontSize: 12, color: '#1e293b' }}>
-                          ₹{m.dispMin?.toLocaleString('en-IN')} &ndash; ₹{m.dispMax?.toLocaleString('en-IN')}
-                        </strong>
-                      </div>
-
-                      {/* Total Box */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 14px', background: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: 8, marginTop: 4 }}>
-                        <div>
-                          <span style={{ fontSize: 12, color: '#1d4ed8', fontWeight: 800, display: 'block' }}>TOTAL PROJECTED BUDGET (INR):</span>
-                          <span style={{ fontSize: 10, color: '#60a5fa' }}>
-                            {cfg.global?.contingency_pct > 0
-                              ? `Includes ${Math.round(cfg.global.contingency_pct * 100)}% Contingency Buffer`
-                              : 'Direct Operational Day Rates'}
-                          </span>
-                        </div>
-                        <span style={{ fontSize: 16, color: '#1e3a8a', fontWeight: 900 }}>
-                          ₹{m.minCost?.toLocaleString('en-IN')} &ndash; ₹{m.maxCost?.toLocaleString('en-IN')}
-                        </span>
-                      </div>
-
-                      {/* Unverified Rates Banner (Step 4 Requirement) */}
-                      {recM.hasUnverified && (
-                        <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '7px 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 13 }}>⚠️</span>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#92400e' }}>
-                            Indicative rates, validate with contractor quotes
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Permanent Disclaimer (Step 4 Requirement) */}
-                      <p style={{ fontSize: 10, color: '#94a3b8', fontStyle: 'italic', margin: '4px 0 0', lineHeight: 1.4 }}>
-                        * Budgeting estimate only, not dive planning; decompression figures are placeholders.
-                      </p>
-                    </div>
-
-                    {/* Dispatch Plan Button */}
-                    <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <button
-                        onClick={() => handleSavePlan(selectedArea.id)}
-                        disabled={isSavingPlan}
-                        style={{
-                          background: isSavingPlan ? '#64748b' : 'linear-gradient(135deg, #10b981, #059669)',
-                          border: 'none',
-                          color: '#fff',
-                          fontWeight: 800,
-                          fontSize: 13,
-                          padding: '11px 22px',
-                          borderRadius: 8,
-                          cursor: isSavingPlan ? 'not-allowed' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                        }}
-                      >
-                        {isSavingPlan ? 'Saving Plan to Database…' : '💾 Dispatch & Save Plan to Database'}
-                      </button>
-
-                      {planSaveStatus && (
-                        <div style={{
-                          fontSize: 12,
-                          fontWeight: 600,
-                          color: planSaveStatus.success ? '#047857' : '#b91c1c',
-                          background: planSaveStatus.success ? '#ecfdf5' : '#fef2f2',
-                          border: `1px solid ${planSaveStatus.success ? '#a7f3d0' : '#fecaca'}`,
-                          borderRadius: 6,
-                          padding: '8px 14px',
-                        }}>
-                          {planSaveStatus.success
-                            ? `✅ Work Order Saved! (ID: ${planSaveStatus.planId.slice(0, 8)}… · Mode: ${planSaveStatus.recommended} · Budget: ₹${planSaveStatus.cost_min.toLocaleString('en-IN')}–₹${planSaveStatus.cost_max.toLocaleString('en-IN')})`
-                            : `⚠️ Error saving plan: ${planSaveStatus.error}`}
-                        </div>
-                      )}
-                    </div>
+                {/* Action & Disclaimer */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                    <p style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>
+                      * Budgeting estimate only, not dive planning; validate final rates with contractor quotes.
+                    </p>
+                    <button
+                      onClick={() => handleSavePlan(selectedArea.id)}
+                      disabled={isSavingPlan || m.isOutOfScope || m.isNoFeasible}
+                      style={{
+                        background: (isSavingPlan || m.isOutOfScope || m.isNoFeasible) ? '#94a3b8' : 'linear-gradient(135deg, #10b981, #059669)',
+                        border: 'none',
+                        color: '#fff',
+                        fontWeight: 800,
+                        fontSize: 13,
+                        padding: '11px 22px',
+                        borderRadius: 10,
+                        cursor: (isSavingPlan || m.isOutOfScope || m.isNoFeasible) ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      {isSavingPlan ? 'Saving Plan…' : '💾 Dispatch & Save Plan'}
+                    </button>
                   </div>
+
+                  {planSaveStatus && (
+                    <div style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: planSaveStatus.success ? '#047857' : '#b91c1c',
+                      background: planSaveStatus.success ? '#ecfdf5' : '#fef2f2',
+                      border: `1px solid ${planSaveStatus.success ? '#a7f3d0' : '#fecaca'}`,
+                      borderRadius: 8,
+                      padding: '10px 14px',
+                    }}>
+                      {planSaveStatus.success
+                        ? `✅ Work Order Saved! (ID: ${planSaveStatus.planId.slice(0, 8)}… · Mode: ${planSaveStatus.recommended} · Budget: ₹${planSaveStatus.cost_min.toLocaleString('en-IN')}–₹${planSaveStatus.cost_max.toLocaleString('en-IN')})`
+                        : `⚠️ Error saving plan: ${planSaveStatus.error}`}
+                    </div>
+                  )}
                 </div>
               </div>
             )

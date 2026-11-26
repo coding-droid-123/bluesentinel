@@ -8,18 +8,18 @@ const SCORE_THRESHOLDS = { low: 2.0, medium: 6.0, high: 12.0 }
 
 function getBubbleColor(severity, score) {
   if (severity === 'critical' || score >= SCORE_THRESHOLDS.high) return '#ef4444'
-  if (severity === 'high' || score >= SCORE_THRESHOLDS.medium)   return '#f59e0b'
+  if (severity === 'high' || score >= SCORE_THRESHOLDS.medium) return '#f59e0b'
   return '#0ea5e9'
 }
 
 function getBubbleStroke(severity, score) {
   if (severity === 'critical' || score >= SCORE_THRESHOLDS.high) return '#b91c1c'
-  if (severity === 'high' || score >= SCORE_THRESHOLDS.medium)   return '#d97706'
+  if (severity === 'high' || score >= SCORE_THRESHOLDS.medium) return '#d97706'
   return '#0369a1'
 }
 
 // ── Geo helpers ─────────────────────────────────────────────────────────────
-function metersToLat(m)      { return m / 111320 }
+function metersToLat(m) { return m / 111320 }
 function metersToLng(m, lat) { return m / (111320 * Math.cos((lat * Math.PI) / 180)) }
 
 function formatCoord(lat, lng) {
@@ -50,7 +50,7 @@ export async function fetchGlobalBathymetricDepth(lat, lng) {
       const data = await res.json()
       if (typeof data?.depth_m === 'number' && data.depth_m > 0) return data.depth_m
     }
-  } catch {}
+  } catch { }
 
   // Tier 2: Dedicated Ocean Depth microservice (port 8001)
   try {
@@ -61,7 +61,7 @@ export async function fetchGlobalBathymetricDepth(lat, lng) {
       const data2 = await res2.json()
       if (typeof data2?.depth_m === 'number' && data2.depth_m > 0) return data2.depth_m
     }
-  } catch {}
+  } catch { }
 
   // Tier 3: Direct NOAA NCEI ETOPO Global DEM Mosaic ImageServer (Global coverage, no auth, no limits)
   try {
@@ -77,7 +77,7 @@ export async function fetchGlobalBathymetricDepth(lat, lng) {
         return 0 // Coastal or terrestrial surface
       }
     }
-  } catch {}
+  } catch { }
 
   return null
 }
@@ -199,7 +199,7 @@ async function discoverMarineWaterHeadings(centerLat, centerLng) {
       })
       if (waterOnly.length > 0) return waterOnly
     }
-  } catch {}
+  } catch { }
 
   // Tier 2: Open-Meteo Global Elevation Fallback
   // Headings with elevation <= 1.0m are in open sea/ocean water
@@ -220,7 +220,7 @@ async function discoverMarineWaterHeadings(centerLat, centerLng) {
       })
       if (waterOnly.length > 0) return waterOnly
     }
-  } catch {}
+  } catch { }
   return null
 }
 
@@ -235,7 +235,7 @@ async function checkMarineWaterNearby(lat, lng) {
     if (depth === 0) {
       return true // Coastal sea level
     }
-  } catch {}
+  } catch { }
 
   // 2. Secondary Ground Truth: Marine Wave Model
   // Marine wave models (ECMWF WAM) only resolve on sea/ocean/bay grid points.
@@ -255,7 +255,7 @@ async function checkMarineWaterNearby(lat, lng) {
         return true // Verified open marine waters (ocean, sea, or active coastal waters)
       }
     }
-  } catch {}
+  } catch { }
 
   // 3. Tertiary Ground Truth: Elevation Check
   // The global sea level is <= 0m (or <= 5m for tidal fringes).
@@ -276,7 +276,7 @@ async function checkMarineWaterNearby(lat, lng) {
         return false
       }
     }
-  } catch {}
+  } catch { }
 
   // 4. Quaternary Check: OpenStreetMap Reverse Geocoding
   try {
@@ -296,7 +296,7 @@ async function checkMarineWaterNearby(lat, lng) {
       }
 
       const type = (nData?.type || '').toLowerCase()
-      const cls  = (nData?.class || '').toLowerCase()
+      const cls = (nData?.class || '').toLowerCase()
       const marineKeywords = ['sea', 'ocean', 'bay', 'strait', 'reef', 'coastline', 'harbour', 'beach', 'shoal', 'water']
       if (marineKeywords.some((t) => type.includes(t) || cls.includes(t))) {
         return true
@@ -308,7 +308,7 @@ async function checkMarineWaterNearby(lat, lng) {
         return false // Strictly terrestrial land/desert
       }
     }
-  } catch {}
+  } catch { }
 
   // 5. Offline resilience: Fail open only if all network APIs are unreachable (offshore expedition mode)
   return true
@@ -394,16 +394,16 @@ export default function SchematicMap({
   onNavigate,
 }) {
   // ── Leaflet refs ──
-  const mapContainerRef  = useRef(null)
-  const mapRef           = useRef(null)
-  const markersLayerRef  = useRef(null)
+  const mapContainerRef = useRef(null)
+  const mapRef = useRef(null)
+  const markersLayerRef = useRef(null)
   const transectLayerRef = useRef(null)
   const locationLayerRef = useRef(null)
   const pileMarkersMapRef = useRef({}) // { [pileKey]: leafletLayer }
 
   // ── State ──
-  const [phase, setPhase]         = useState('locating')
-  const [coords, setCoords]       = useState(null)
+  const [phase, setPhase] = useState('locating')
+  const [coords, setCoords] = useState(null)
   const [prevCoords, setPrevCoords] = useState(() => {
     try {
       const s = sessionStorage.getItem('bluesentinel_rov_last_dive')
@@ -411,19 +411,19 @@ export default function SchematicMap({
         const p = JSON.parse(s)
         if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) return p
       }
-    } catch {}
+    } catch { }
     return null
   })
   const [statusMsg, setStatusMsg] = useState('Acquiring dive GPS location…')
   const [selectedPileId, setSelectedPileId] = useState(null)
 
   // Zone rename
-  const [editingZone, setEditingZone]       = useState(null)
-  const [zoneAlias, setZoneAlias]           = useState('')
+  const [editingZone, setEditingZone] = useState(null)
+  const [zoneAlias, setZoneAlias] = useState('')
   const [renamingStatus, setRenamingStatus] = useState({})
 
   // Pile rename / alias state (persisted in sessionStorage)
-  const [pileAliases, setPileAliases]       = useState(() => {
+  const [pileAliases, setPileAliases] = useState(() => {
     try {
       const saved = sessionStorage.getItem('bluesentinel_pile_aliases')
       return saved ? JSON.parse(saved) : {}
@@ -591,14 +591,14 @@ export default function SchematicMap({
       }
       try {
         sessionStorage.setItem('bluesentinel_pile_aliases', JSON.stringify(next))
-      } catch {}
+      } catch { }
       return next
     })
     setEditingPileKey(null)
   }
 
   const validateIdRef = useRef(0)
-  const validateRef   = useRef(null)
+  const validateRef = useRef(null)
   const onNavigateRef = useRef(onNavigate)
   useEffect(() => { onNavigateRef.current = onNavigate }, [onNavigate])
 
@@ -677,7 +677,7 @@ export default function SchematicMap({
       if (hasMarineWater) {
         setPhase('confirmed')
         setStatusMsg(`Open marine water confirmed — Dive Site at ${formatCoord(c.lat, c.lng)}`)
-        try { sessionStorage.setItem('bluesentinel_rov_last_dive', JSON.stringify(c)) } catch {}
+        try { sessionStorage.setItem('bluesentinel_rov_last_dive', JSON.stringify(c)) } catch { }
 
         // Fetch live seafloor bathymetric depth for HUD display
         fetchGlobalBathymetricDepth(c.lat, c.lng)
@@ -705,7 +705,7 @@ export default function SchematicMap({
       if (validateIdRef.current !== myId) return
       setPhase('confirmed')
       setStatusMsg(`Dive Site active (offline validation) — ${formatCoord(c.lat, c.lng)}`)
-      try { sessionStorage.setItem('bluesentinel_rov_last_dive', JSON.stringify(c)) } catch {}
+      try { sessionStorage.setItem('bluesentinel_rov_last_dive', JSON.stringify(c)) } catch { }
     }
   }, [])
 
@@ -751,11 +751,11 @@ export default function SchematicMap({
                   .then((d2) => { if (typeof d2?.depth_m === 'number') setDiveDepth(d2.depth_m) })
               }
             })
-            .catch(() => {})
+            .catch(() => { })
           return
         }
       }
-    } catch {}
+    } catch { }
 
     // 2. Geolocation fallback if no previous dive recorded (Monterey Bay Submarine Canyon water)
     if (!navigator.geolocation) {
@@ -829,7 +829,7 @@ export default function SchematicMap({
 
     locationLayerRef.current = L.layerGroup().addTo(map)
     transectLayerRef.current = L.layerGroup().addTo(map)
-    markersLayerRef.current  = L.layerGroup().addTo(map)
+    markersLayerRef.current = L.layerGroup().addTo(map)
 
     // Handle popup button clicks for sending to cleanup optimizer
     map.on('popupopen', (e) => {
@@ -855,11 +855,11 @@ export default function SchematicMap({
               depth: currentDepth,
               inventory: pile.classes
                 ? Object.entries(pile.classes)
-                    .filter(([c]) => c.startsWith('trash_') && c !== 'rov')
-                    .map(([c, count]) => ({ class: c, count: { min: count, max: Math.ceil(count * 1.5) } }))
+                  .filter(([c]) => c.startsWith('trash_') && c !== 'rov')
+                  .map(([c, count]) => ({ class: c, count: { min: count, max: Math.ceil(count * 1.5) } }))
                 : [],
               location: pile.geo
-                ? `Marine coordinates Lat ${pile.geo.lat.toFixed(4)}, Lon ${pile.geo.lng.toFixed(4)} (${pile.geo.distanceMeters}m ${pile.geo.cardinal} of dive beacon)`
+                ? `Lat ${pile.geo.lat.toFixed(4)}, Lon ${pile.geo.lng.toFixed(4)}`
                 : 'ROV Dive perimeter',
               severity: pile.severity || 'high',
               frameDataUrl: pile.frameDataUrl,
@@ -1014,7 +1014,7 @@ export default function SchematicMap({
       if (!geo || !Number.isFinite(geo.lat) || !Number.isFinite(geo.lng)) return
 
       try {
-        const color  = getBubbleColor(pile.severity, pile.score)
+        const color = getBubbleColor(pile.severity, pile.score)
         const stroke = getBubbleStroke(pile.severity, pile.score)
 
         // ── 1. Acoustic Survey Vector from Dive Site to Pile ───────────────────
@@ -1038,15 +1038,15 @@ export default function SchematicMap({
           }).addTo(transectLayerRef.current)
         }
 
-      // ── 2. Interactive Debris Pile Marker ──────────────────────────────────
-      const pileNumber = pile.pile_number || (pIdx + 1)
-      const isCritical = pile.severity === 'critical' || pile.score >= SCORE_THRESHOLDS.high
-      const customName = pile.customName
-      const displayName = pile.displayName || `Debris Pile #${pileNumber}`
+        // ── 2. Interactive Debris Pile Marker ──────────────────────────────────
+        const pileNumber = pile.pile_number || (pIdx + 1)
+        const isCritical = pile.severity === 'critical' || pile.score >= SCORE_THRESHOLDS.high
+        const customName = pile.customName
+        const displayName = pile.displayName || `Debris Pile #${pileNumber}`
 
-      const pileIcon = L.divIcon({
-        className: '',
-        html: `
+        const pileIcon = L.divIcon({
+          className: '',
+          html: `
           <div style="position:relative;display:flex;align-items:center;justify-content:center;width:38px;height:38px;cursor:pointer;">
             ${isCritical ? `<div style="position:absolute;inset:-4px;border-radius:50%;background:${color};opacity:0.35;animation:bs-loc-pulse 1.8s infinite;"></div>` : ''}
             <div style="width:30px;height:30px;border-radius:50%;background:${color};border:2px solid #ffffff;box-shadow:0 0 12px ${color};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:10px;font-family:sans-serif;">
@@ -1057,32 +1057,32 @@ export default function SchematicMap({
             </div>
           </div>
         `,
-        iconSize: [38, 38],
-        iconAnchor: [19, 19],
-        popupAnchor: [0, -20],
-      })
+          iconSize: [38, 38],
+          iconAnchor: [19, 19],
+          popupAnchor: [0, -20],
+        })
 
-      const marker = L.marker([geo.lat, geo.lng], { icon: pileIcon })
+        const marker = L.marker([geo.lat, geo.lng], { icon: pileIcon })
 
-      // Class breakdown badges HTML
-      const classBadges = pile.classes
-        ? Object.entries(pile.classes)
+        // Class breakdown badges HTML
+        const classBadges = pile.classes
+          ? Object.entries(pile.classes)
             .map(([cls, cnt]) =>
               `<span style="display:inline-block;background:rgba(51,65,85,0.7);color:#cbd5e1;border-radius:4px;padding:2px 6px;margin:2px 2px;font-size:10px;font-weight:600">${cls.replace(/^trash_|^animal_/, '')}: ${cnt}</span>`)
             .join('')
-        : ''
+          : ''
 
-      // Image thumbnail HTML (if available from 10-frame snapshot)
-      const thumbnailHtml = pile.frameDataUrl
-        ? `<div style="margin-bottom:8px;border-radius:8px;overflow:hidden;border:1px solid rgba(100,116,139,0.3);position:relative;height:100px;background:#000">
+        // Image thumbnail HTML (if available from 10-frame snapshot)
+        const thumbnailHtml = pile.frameDataUrl
+          ? `<div style="margin-bottom:8px;border-radius:8px;overflow:hidden;border:1px solid rgba(100,116,139,0.3);position:relative;height:100px;background:#000">
              <img src="${pile.frameDataUrl}" alt="Pile ${pileNumber}" style="width:100%;height:100%;object-fit:cover;display:block;" />
              <div style="position:absolute;bottom:4px;left:6px;background:rgba(0,0,0,0.65);color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px">
                Frames ${pile.frame_start}–${pile.frame_end}
              </div>
            </div>`
-        : ''
+          : ''
 
-      const popupContent = `
+        const popupContent = `
         <div style="min-width:220px;max-width:260px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(100,116,139,0.25)">
             <span style="font-weight:800;font-size:13px;color:#38bdf8">${displayName}</span>
@@ -1129,13 +1129,13 @@ export default function SchematicMap({
         </div>
       `
 
-      marker.bindPopup(popupContent, { maxWidth: 280, closeButton: false })
-      markersLayerRef.current.addLayer(marker)
-      pileMarkersMapRef.current[pile.pileKey] = marker
-    } catch (err) {
-      console.warn('Error plotting debris pile marker:', err)
-    }
-  })
+        marker.bindPopup(popupContent, { maxWidth: 280, closeButton: false })
+        markersLayerRef.current.addLayer(marker)
+        pileMarkersMapRef.current[pile.pileKey] = marker
+      } catch (err) {
+        console.warn('Error plotting debris pile marker:', err)
+      }
+    })
 
     // Auto-fit bounds gently so the dive site and all detected piles are visible
     try {
@@ -1182,11 +1182,11 @@ export default function SchematicMap({
       depth: currentDepth,
       inventory: pile.classes
         ? Object.entries(pile.classes)
-            .filter(([c]) => c.startsWith('trash_'))
-            .map(([c, count]) => ({ class: c, count: { min: count, max: Math.ceil(count * 1.5) } }))
+          .filter(([c]) => c.startsWith('trash_'))
+          .map(([c, count]) => ({ class: c, count: { min: count, max: Math.ceil(count * 1.5) } }))
         : [],
       location: pile.geo
-        ? `Marine coordinates Lat ${pile.geo.lat.toFixed(4)}, Lon ${pile.geo.lng.toFixed(4)} (${pile.geo.distanceMeters}m ${pile.geo.cardinal} of dive beacon)`
+        ? `Lat ${pile.geo.lat.toFixed(4)}, Lon ${pile.geo.lng.toFixed(4)}`
         : 'ROV Dive perimeter',
       severity: pile.severity || 'high',
       frameDataUrl: pile.frameDataUrl,
@@ -1247,10 +1247,10 @@ export default function SchematicMap({
     )
   }
 
-  const isLoading   = phase === 'locating' || phase === 'validating'
+  const isLoading = phase === 'locating' || phase === 'validating'
   const canInteract = phase === 'pick-location' || phase === 'no-water'
 
-  const phaseIcon  = { locating: '📡', validating: '🔍', confirmed: '✅', 'no-water': '🚫', 'pick-location': '📍' }[phase] || '📡'
+  const phaseIcon = { locating: '📡', validating: '🔍', confirmed: '✅', 'no-water': '🚫', 'pick-location': '📍' }[phase] || '📡'
   const phaseColor = { locating: '#3b82f6', validating: '#f59e0b', confirmed: '#10b981', 'no-water': '#ef4444', 'pick-location': '#8b5cf6' }[phase] || '#94a3b8'
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -1270,8 +1270,10 @@ export default function SchematicMap({
         {isLoading ? (
           <span
             className="upload-spinner"
-            style={{ width: 14, height: 14, flexShrink: 0,
-              borderColor: `${phaseColor}40`, borderTopColor: phaseColor }}
+            style={{
+              width: 14, height: 14, flexShrink: 0,
+              borderColor: `${phaseColor}40`, borderTopColor: phaseColor
+            }}
           />
         ) : (
           <span style={{ fontSize: 14, flexShrink: 0 }}>{phaseIcon}</span>
@@ -1294,10 +1296,10 @@ export default function SchematicMap({
             {diveDepth === null
               ? 'Querying…'
               : diveDepth === -1
-              ? 'Service offline'
-              : diveDepth > 0
-              ? `${diveDepth.toLocaleString()} m`
-              : 'Sea Level'}
+                ? 'Service offline'
+                : diveDepth > 0
+                  ? `${diveDepth.toLocaleString()} m`
+                  : 'Sea Level'}
           </span>
         </span>
 
@@ -1446,8 +1448,8 @@ export default function SchematicMap({
                 {diveDepth === null
                   ? 'Querying…'
                   : diveDepth === -1
-                  ? 'Offline'
-                  : `${diveDepth.toLocaleString()} m`}
+                    ? 'Offline'
+                    : `${diveDepth.toLocaleString()} m`}
               </div>
             </div>
           </div>
@@ -1788,10 +1790,10 @@ export default function SchematicMap({
       {phase === 'confirmed' && zoneKeys.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
           {zoneKeys.map((zoneKey) => {
-            const zData       = hotspots[zoneKey] || {}
-            const spotList    = zData.hotspots || []
-            const isEditing   = editingZone === zoneKey
-            const saveStatus  = renamingStatus[zoneKey]
+            const zData = hotspots[zoneKey] || {}
+            const spotList = zData.hotspots || []
+            const isEditing = editingZone === zoneKey
+            const saveStatus = renamingStatus[zoneKey]
 
             return (
               <div
@@ -1865,7 +1867,7 @@ export default function SchematicMap({
       )}
 
       {/* ── Stated Information ────────────────────────────────────────────── */}
-      <div style={{
+      {/* <div style={{
         display: 'flex', alignItems: 'center', gap: 6,
         marginTop: 10, padding: '6px 10px',
         background: '#f0fdf4', border: '1px solid #bbf7d0',
@@ -1875,7 +1877,7 @@ export default function SchematicMap({
         <span>
           <strong>10-Frame Water Clusters:</strong> Piles are formed every 10 frames and positioned radially in the surrounding open marine water (175m–395m) with acoustic distance vectors.
         </span>
-      </div>
+      </div> */}
     </div>
   )
 }

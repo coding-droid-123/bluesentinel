@@ -24,7 +24,7 @@ export default function UploadPage({
   if (!imageSrc) {
     return (
       <div className="home-page">
-        <NavBar page="dashboard" onNavigate={onNavigate} onClear={onClear} />
+        <NavBar page="dashboard" onNavigate={onNavigate} />
 
         <section className="upload-hero">
           <div className="home-hero-inner">

@@ -5,7 +5,6 @@ database if PostgreSQL is unreachable. This ensures the app always starts.
 """
 
 import os
-import asyncio
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
@@ -36,6 +35,10 @@ def _check_pg_sync() -> bool:
     import socket
     import subprocess
     import time
+
+    # If a remote DATABASE_URL is explicitly provided, skip local Docker probe
+    if os.getenv("DATABASE_URL") and "localhost" not in POSTGRES_URL and "127.0.0.1" not in POSTGRES_URL:
+        return True
 
     def _probe() -> bool:
         try:

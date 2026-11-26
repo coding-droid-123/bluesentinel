@@ -5,11 +5,10 @@ import logo from '../assets/logo.png'
  * Global Navigation Bar Component for Blue Sentinel
  *
  * @param {Object} props
- * @param {string} props.page - Current active page identifier ('home', 'dashboard', 'rov', 'optimizer', 'history', 'about')
+ * @param {string} props.page - Current active page identifier ('home', 'dashboard', 'rov', 'optimizer', 'history', 'stats')
  * @param {Function} props.onNavigate - Navigation callback function
- * @param {Function} [props.onClear] - Optional reset/clear callback when clicking logo or Home
  */
-export default function NavBar({ page = 'home', onNavigate, onClear }) {
+export default function NavBar({ page = 'home', onNavigate }) {
   const handleHomeClick = () => {
     if (onNavigate) {
       onNavigate('home')
@@ -64,7 +63,7 @@ export default function NavBar({ page = 'home', onNavigate, onClear }) {
             onClick={() => handleNav('optimizer')}
             aria-current={page === 'optimizer' ? 'page' : undefined}
           >
-            Optimizer
+            Estimator
           </button>
           <button
             type="button"
@@ -83,15 +82,6 @@ export default function NavBar({ page = 'home', onNavigate, onClear }) {
             aria-current={page === 'stats' ? 'page' : undefined}
           >
             Analytics
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={`home-nav-link ${page === 'about' ? 'home-nav-link-active' : ''}`}
-            onClick={() => handleNav('about')}
-            aria-current={page === 'about' ? 'page' : undefined}
-          >
-            About
           </button>
         </div>
       </div>

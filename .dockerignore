@@ -1,0 +1,14 @@
+.git
+.vscode
+node_modules
+frontend
+docs
+**/venv
+**/.venv
+**/__pycache__
+*.pyc
+*.db
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.docx
+

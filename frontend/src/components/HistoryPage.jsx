@@ -49,7 +49,7 @@ const TYPE_CONFIG = {
 
 export default function HistoryPage({ onNavigate }) {
   const { entries, removeEntry, clearHistory } = useHistory()
-  const [typeFilter, setTypeFilter] = useState('all') // 'all' | 'image' | 'rov' | 'batch'
+  const [typeFilter, setTypeFilter] = useState('all') // 'all' | 'rov' | 'batch'
   const [severityFilter, setSeverityFilter] = useState('all') // 'all' | 'critical' | 'high' | 'medium' | 'low'
   const [searchQuery, setSearchQuery] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
@@ -57,7 +57,7 @@ export default function HistoryPage({ onNavigate }) {
 
   // Counts by type
   const typeCounts = useMemo(() => {
-    const counts = { all: entries.length, image: 0, rov: 0, batch: 0 }
+    const counts = { all: entries.length, rov: 0, batch: 0 }
     entries.forEach((e) => {
       if (counts[e.type] !== undefined) counts[e.type]++
     })
@@ -120,8 +120,8 @@ export default function HistoryPage({ onNavigate }) {
       inventory: entry.inventory && entry.inventory.length > 0
         ? entry.inventory
         : [
-            { class: 'trash_debris', count: { min: entry.summary?.debrisCount || 1, max: Math.ceil((entry.summary?.debrisCount || 1) * 1.5) } }
-          ],
+          { class: 'trash_debris', count: { min: entry.summary?.debrisCount || 1, max: Math.ceil((entry.summary?.debrisCount || 1) * 1.5) } }
+        ],
       location: entry.location || 'Logged Survey Site',
       severity: entry.summary?.highestSeverity || 'high',
       frameDataUrl: entry.thumbnailDataUrl,
@@ -146,7 +146,7 @@ export default function HistoryPage({ onNavigate }) {
                 <em className="home-hero-italic">Detections, Transects &amp; Hotspot Archive</em>
               </h1>
               <p style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13, maxWidth: 640, lineHeight: 1.6, margin: 0 }}>
-                Persistent chronological survey log retaining single-image scans and ROV video transects.
+                Persistent chronological survey log retaining ROV video transects and dive surveys.
                 Review detected debris tallies, ecological threats, or dispatch any past debris cluster directly to the Cleanup Optimizer.
               </p>
             </div>
@@ -208,7 +208,7 @@ export default function HistoryPage({ onNavigate }) {
               {
                 label: 'TOTAL INSPECTIONS',
                 value: stats.totalScans,
-                sub: `${typeCounts.image} image · ${typeCounts.rov} ROV${typeCounts.batch > 0 ? ` · ${typeCounts.batch} batch` : ''}`,
+                sub: `${typeCounts.rov} video transect${typeCounts.rov !== 1 ? 's' : ''}${typeCounts.batch > 0 ? ` · ${typeCounts.batch} batch` : ''}`,
               },
               {
                 label: 'HARMFUL DEBRIS FOUND',
@@ -247,13 +247,12 @@ export default function HistoryPage({ onNavigate }) {
 
           {/* Filter & Search Bar Card */}
           <div className="home-card" style={{ padding: '16px 20px', marginBottom: 20, display: 'flex', flexWrap: 'wrap', gap: 14, justifyContent: 'space-between', alignItems: 'center' }}>
-            
+
             {/* Type tabs */}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {[
                 { id: 'all', label: `All Records (${typeCounts.all})` },
-                { id: 'image', label: `🖼️ Single Images (${typeCounts.image})` },
-                { id: 'rov', label: `🌊 ROV Transects (${typeCounts.rov})` },
+                { id: 'rov', label: `🌊 ROV Video Transects (${typeCounts.rov})` },
                 ...(typeCounts.batch > 0 ? [{ id: 'batch', label: `📦 Batch Streams (${typeCounts.batch})` }] : []),
               ].map((f) => {
                 const isActive = typeFilter === f.id
@@ -355,31 +354,15 @@ export default function HistoryPage({ onNavigate }) {
               </h3>
               <p className="home-card-desc" style={{ maxWidth: 460, margin: '0 auto 24px', fontSize: 13, color: '#64748b', lineHeight: 1.6 }}>
                 {entries.length === 0
-                  ? 'Run an underwater image scan or launch an ROV dive transect. Every completed survey and detected debris pile is automatically retained here.'
+                  ? 'Launch an ROV video transect in the simulator. Every completed survey and detected debris pile is automatically retained here.'
                   : 'Try selecting "All Records" or "All Threat Levels", or clear the search query to show all logged missions.'}
               </p>
               {entries.length === 0 && (
                 <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
                   <button
-                    onClick={() => onNavigate && onNavigate('home')}
+                    onClick={() => onNavigate && onNavigate('rov')}
                     className="upload-btn-run"
                     style={{ padding: '8px 20px', fontSize: 13 }}
-                  >
-                    ▶ Run New Image Scan
-                  </button>
-                  <button
-                    onClick={() => onNavigate && onNavigate('rov')}
-                    style={{
-                      background: '#ffffff',
-                      border: '1.5px solid #0284c7',
-                      color: '#0284c7',
-                      borderRadius: 8,
-                      padding: '8px 20px',
-                      fontSize: 13,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                    }}
                   >
                     🌊 Launch ROV Simulator
                   </button>
@@ -393,7 +376,7 @@ export default function HistoryPage({ onNavigate }) {
                 const sevColor = SEV_COLOR[sev] || '#059669'
                 const sevBg = SEV_BG[sev] || '#ecfdf5'
                 const sevBorder = SEV_BORDER[sev] || '#a7f3d0'
-                const typeCfg = TYPE_CONFIG[entry.type] || TYPE_CONFIG.image
+                const typeCfg = TYPE_CONFIG[entry.type] || TYPE_CONFIG.rov
 
                 return (
                   <div

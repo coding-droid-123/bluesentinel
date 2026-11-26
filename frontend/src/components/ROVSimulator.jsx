@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import NavBar from './NavBar'
 import SchematicMap from './SchematicMap'
-import TensorRTModal from './TensorRTModal'
 import { API_BASE_URL } from '../config'
 import { addHistoryRecord } from '../hooks/useHistory'
 import {
@@ -17,7 +16,7 @@ import {
   drawBoxes,
   TRACKING_IOU_THRESHOLD,
 } from '../utils/drawing'
-import { evaluateAlerts, weightedScore } from '../utils/alerts'
+import { evaluateAlerts } from '../utils/alerts'
 
 function formatVideoTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '00:00'
@@ -27,33 +26,27 @@ function formatVideoTime(seconds) {
 }
 
 export default function ROVSimulator({ onNavigate }) {
-  const [videoFile, setVideoFile]               = useState(null)
-  const [videoUrl, setVideoUrl]                 = useState(null)
-  const [isRunning, setIsRunning]               = useState(false)
-  const [isPaused, setIsPaused]                 = useState(false)
-  const [frameCount, setFrameCount]             = useState(0)
+  const [videoFile, setVideoFile] = useState(null)
+  const [videoUrl, setVideoUrl] = useState(null)
+  const [isRunning, setIsRunning] = useState(false)
+  const [isPaused, setIsPaused] = useState(false)
+  const [frameCount, setFrameCount] = useState(0)
   const [currentDetections, setCurrentDetections] = useState([])
-  const [alerts, setAlerts]                     = useState([])
-  const [totalObjects, setTotalObjects]         = useState(0)
-  const [fps, setFps]                           = useState(null)
-  const [latency, setLatency]                   = useState(null)
-  const [status, setStatus]                     = useState('idle')
-  const [errorMsg, setErrorMsg]                 = useState('')
-  const [backendOnline, setBackendOnline]       = useState(null)
-  const [modelFormat, setModelFormat]           = useState('ONNX')
-  const [showTrtModal, setShowTrtModal]         = useState(false)
-  const [hasCompiledEngine, setHasCompiledEngine] = useState(false)
-  const [playMode, setPlayMode]                 = useState('step') // 'step' (Synchronized Step-Through) | 'continuous' (Continuous Video)
-  const [playbackSpeed, setPlaybackSpeed]       = useState(0.25)  // default slow speed
-  const [frameStep, setFrameStep]               = useState(0.5)   // how many seconds to advance per detection step
-  const [boxHoldTime, setBoxHoldTime]            = useState(800)   // how long (ms) to display boxes before advancing
-  const [frameInterval, setFrameInterval]       = useState(0)     // continuous detection pace (0 = auto)
+  const [alerts, setAlerts] = useState([])
+  const [totalObjects, setTotalObjects] = useState(0)
+  const [fps, setFps] = useState(null)
+  const [latency, setLatency] = useState(null)
+  const [status, setStatus] = useState('idle')
+  const [errorMsg, setErrorMsg] = useState('')
+  const [backendOnline, setBackendOnline] = useState(null)
+  const modelFormat = 'ONNX'
+  const playbackSpeed = 0.25
 
   // ── Scrubber & Live FPS Telemetry State ──────────────────────────────────
   const [videoCurrentTime, setVideoCurrentTime] = useState(0)
-  const [videoDuration, setVideoDuration]       = useState(0)
-  const [fpsHistory, setFpsHistory]             = useState([]) // rolling buffer of instant FPS
-  const lastFrameTimestampRef                   = useRef(null)
+  const [videoDuration, setVideoDuration] = useState(0)
+  const [fpsHistory, setFpsHistory] = useState([]) // rolling buffer of instant FPS
+  const lastFrameTimestampRef = useRef(null)
 
   const handleScrub = (newTime) => {
     const t = Number(newTime)
@@ -73,50 +66,44 @@ export default function ROVSimulator({ onNavigate }) {
     handleScrub(next)
   }
 
-  const videoRef         = useRef(null)
-  const videoUrlRef      = useRef(null)
-  const canvasRef        = useRef(null) // hidden extraction canvas
-  const overlayRef       = useRef(null) // visible overlay on video
-  const fileInputRef     = useRef(null)
-  const loopTimerRef     = useRef(null)
-  const isRunningRef     = useRef(false)
-  const isPausedRef      = useRef(false)
-  const isProcessingRef  = useRef(false)
-  const abortRef         = useRef(null) // AbortController for in-flight request
-  const frameNumRef      = useRef(0)
-  const startTimeRef     = useRef(null)
-  const framesSentRef    = useRef(0)
-  const pileAccRef       = useRef([])
-  const latestDetsRef    = useRef([]) // keeps latest detections for overlay redraws
-  const playModeRef      = useRef('step')
+  const videoRef = useRef(null)
+  const videoUrlRef = useRef(null)
+  const canvasRef = useRef(null) // hidden extraction canvas
+  const overlayRef = useRef(null) // visible overlay on video
+  const fileInputRef = useRef(null)
+  const loopTimerRef = useRef(null)
+  const isRunningRef = useRef(false)
+  const isPausedRef = useRef(false)
+  const isProcessingRef = useRef(false)
+  const abortRef = useRef(null) // AbortController for in-flight request
+  const frameNumRef = useRef(0)
+  const startTimeRef = useRef(null)
+  const framesSentRef = useRef(0)
+  const pileAccRef = useRef([])
+  const latestDetsRef = useRef([]) // keeps latest detections for overlay redraws
+  const playModeRef = useRef('step')
   const playbackSpeedRef = useRef(0.25)
-  const frameStepRef     = useRef(0.5)
-  const boxHoldRef       = useRef(800)
+  const frameStepRef = useRef(0.5)
+  const boxHoldRef = useRef(800)
   const frameIntervalRef = useRef(0)
 
   // ── Multi-Object Tracking (MOT) state & refs ─────────────────────────────
-  const activeTracksRef   = useRef([]) // [{ id, box, class, lastFrame, lostFrames }]
-  const nextTrackIdRef    = useRef(1)
-  const uniqueCountRef    = useRef(0)
-  const classTallyRef     = useRef({})
+  const activeTracksRef = useRef([]) // [{ id, box, class, lastFrame, lostFrames }]
+  const nextTrackIdRef = useRef(1)
+  const uniqueCountRef = useRef(0)
+  const classTallyRef = useRef({})
   const lastAlertFrameRef = useRef({})
-  const missionIdRef      = useRef(null)  // Active mission UUID from /missions/start
-  const entanglePersRef   = useRef({})    // Persistence gate for entanglement
+  const missionIdRef = useRef(null)  // Active mission UUID from /missions/start
+  const entanglePersRef = useRef({})    // Persistence gate for entanglement
   const [missionLogStatus, setMissionLogStatus] = useState(null)
 
   // ── Schematic Hotspot Map state ──────────────────────────────────────────
-  const [hotspotsData, setHotspotsData]   = useState({})
+  const [hotspotsData, setHotspotsData] = useState({})
   const [hotspotWindowSize, setHotspotWindowSize] = useState(10) // 10-frame evaluation window as requested
   const hotspotWindowsRef = useRef({})  // { windowIdx: { uniqueObjects: Set, classesCount: {}, frameStart, frameEnd, frameDataUrl } }
   const hotspotMinFrameRef = useRef(Infinity)
   const hotspotMaxFrameRef = useRef(0)
   const hotspotFrameCountRef = useRef(0)
-
-  useEffect(() => { playModeRef.current = playMode }, [playMode])
-  useEffect(() => { playbackSpeedRef.current = playbackSpeed }, [playbackSpeed])
-  useEffect(() => { frameStepRef.current = frameStep }, [frameStep])
-  useEffect(() => { boxHoldRef.current = boxHoldTime }, [boxHoldTime])
-  useEffect(() => { frameIntervalRef.current = frameInterval }, [frameInterval])
 
   // Backend health check
   useEffect(() => {
@@ -162,7 +149,7 @@ export default function ROVSimulator({ onNavigate }) {
         summary: { totalObjects: 0, debrisCount: 0, highestSeverity: 'medium', uniqueTypes: 0 },
         location: 'ROV Underwater Transect',
       })
-    } catch {}
+    } catch { }
     setTimeout(() => {
       if (videoRef.current) videoRef.current.load()
     }, 50)
@@ -170,10 +157,10 @@ export default function ROVSimulator({ onNavigate }) {
 
   // ── Extract current video frame as JPEG blob ───────────────────────────
   const extractFrame = useCallback(() => {
-    const video  = videoRef.current
+    const video = videoRef.current
     const canvas = canvasRef.current
     if (!video || !canvas || video.readyState < 2) return null
-    canvas.width  = video.videoWidth  || 640
+    canvas.width = video.videoWidth || 640
     canvas.height = video.videoHeight || 360
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
@@ -182,10 +169,10 @@ export default function ROVSimulator({ onNavigate }) {
 
   // ── Capture frame as data URL (for thumbnails in piles/alerts) ───────────
   const captureFrameDataUrl = useCallback(() => {
-    const video  = videoRef.current
+    const video = videoRef.current
     const canvas = canvasRef.current
     if (!video || !canvas || video.readyState < 2) return null
-    canvas.width  = video.videoWidth  || 640
+    canvas.width = video.videoWidth || 640
     canvas.height = video.videoHeight || 360
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
@@ -568,7 +555,7 @@ export default function ROVSimulator({ onNavigate }) {
           total_unique_objects: 0,
           duration_sec: 0,
         }),
-      }).catch(() => {})
+      }).catch(() => { })
     }
   }, [videoFile, modelFormat, latency, alerts])
 
@@ -828,163 +815,6 @@ export default function ROVSimulator({ onNavigate }) {
             <button onClick={handleReset} style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: 'rgba(255,255,255,0.7)', fontWeight: 600, fontSize: 12, padding: '8px 12px', borderRadius: 8, cursor: 'pointer' }}>
               ↺ Reset
             </button>
-
-            {/* Mode Selector */}
-            <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(0,0,0,0.3)', borderRadius: 8, padding: 3, border: '1px solid rgba(255,255,255,0.2)' }}>
-              <button
-                type="button"
-                onClick={() => setPlayMode('step')}
-                disabled={isRunning}
-                style={{
-                  background: playMode === 'step' ? '#10b981' : 'transparent',
-                  color: playMode === 'step' ? '#fff' : 'rgba(255,255,255,0.7)',
-                  border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 11, fontWeight: 700,
-                  cursor: isRunning ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
-                }}
-              >
-                🎯 Sync Step (Precise)
-              </button>
-              <button
-                type="button"
-                onClick={() => setPlayMode('continuous')}
-                disabled={isRunning}
-                style={{
-                  background: playMode === 'continuous' ? '#3b82f6' : 'transparent',
-                  color: playMode === 'continuous' ? '#fff' : 'rgba(255,255,255,0.7)',
-                  border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 11, fontWeight: 700,
-                  cursor: isRunning ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
-                }}
-              >
-                ▶ Continuous Slow-Mo
-              </button>
-            </div>
-
-            {/* Mode-specific settings */}
-            {playMode === 'step' ? (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <label style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>⏩ Step</label>
-                  <select
-                    value={frameStep}
-                    onChange={(e) => setFrameStep(Number(e.target.value))}
-                    disabled={isRunning}
-                    style={{ background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', fontSize: 12, padding: '6px 8px', borderRadius: 6, outline: 'none', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    <option value={0.2} style={{ color: '#000' }}>0.2s (Micro-step)</option>
-                    <option value={0.5} style={{ color: '#000' }}>0.5s (Recommended)</option>
-                    <option value={1.0} style={{ color: '#000' }}>1.0s (Fast walk)</option>
-                    <option value={2.0} style={{ color: '#000' }}>2.0s (Quick survey)</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <label style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>👁 Hold</label>
-                  <select
-                    value={boxHoldTime}
-                    onChange={(e) => setBoxHoldTime(Number(e.target.value))}
-                    disabled={isRunning}
-                    style={{ background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', fontSize: 12, padding: '6px 8px', borderRadius: 6, outline: 'none', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    <option value={400} style={{ color: '#000' }}>400ms (Fast)</option>
-                    <option value={800} style={{ color: '#000' }}>800ms (Balanced)</option>
-                    <option value={1200} style={{ color: '#000' }}>1.2s (Detailed)</option>
-                    <option value={2000} style={{ color: '#000' }}>2.0s (Inspect)</option>
-                  </select>
-                </div>
-              </>
-            ) : (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <label style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>⏱ Speed</label>
-                  <select
-                    value={playbackSpeed}
-                    onChange={(e) => {
-                      const spd = Number(e.target.value)
-                      setPlaybackSpeed(spd)
-                      if (videoRef.current) videoRef.current.playbackRate = spd
-                    }}
-                    style={{ background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', fontSize: 12, padding: '6px 8px', borderRadius: 6, outline: 'none', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    <option value={0.1} style={{ color: '#000' }}>0.10x (Ultra Slow)</option>
-                    <option value={0.25} style={{ color: '#000' }}>0.25x (Slow - Recommended)</option>
-                    <option value={0.5} style={{ color: '#000' }}>0.50x (Medium)</option>
-                    <option value={1.0} style={{ color: '#000' }}>1.0x (Normal)</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <label style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, whiteSpace: 'nowrap' }}>Detect pace</label>
-                  <select
-                    value={frameInterval}
-                    onChange={(e) => setFrameInterval(Number(e.target.value))}
-                    disabled={isRunning}
-                    style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: 12, padding: '6px 8px', borderRadius: 6, outline: 'none' }}
-                  >
-                    <option value={0} style={{ color: '#000' }}>Continuous (Auto CPU)</option>
-                    <option value={1000} style={{ color: '#000' }}>Every 1s</option>
-                    <option value={2000} style={{ color: '#000' }}>Every 2s</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            {/* Model format & TensorRT Compiler */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <select
-                value={modelFormat}
-                onChange={(e) => setModelFormat(e.target.value)}
-                style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: 12, padding: '6px 8px', borderRadius: 6, outline: 'none' }}
-              >
-                <option value="ONNX" style={{ color: '#000' }}>ONNX</option>
-                <option value="TorchScript" style={{ color: '#000' }}>TorchScript</option>
-                <option value="TensorRT" style={{ color: '#000' }}>TensorRT (GPU)</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={() => setShowTrtModal(true)}
-                style={{
-                  background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.25) 0%, rgba(3, 105, 161, 0.4) 100%)',
-                  border: '1px solid rgba(56, 189, 248, 0.45)',
-                  color: '#38bdf8',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  padding: '6px 12px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  transition: 'all 0.2s ease',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'linear-gradient(135deg, rgba(2, 132, 199, 0.45) 0%, rgba(3, 105, 161, 0.6) 100%)'
-                  e.currentTarget.style.borderColor = '#38bdf8'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'linear-gradient(135deg, rgba(2, 132, 199, 0.25) 0%, rgba(3, 105, 161, 0.4) 100%)'
-                  e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.45)'
-                }}
-                title="Compile ONNX to hardware-specific TensorRT engine for this device's GPU"
-              >
-                <span style={{ fontSize: 13 }}>⚡</span>
-                <span>Build TensorRT (GPU)</span>
-                {hasCompiledEngine && (
-                  <span style={{
-                    background: '#10b981',
-                    color: '#042f2e',
-                    fontSize: 9,
-                    fontWeight: 800,
-                    padding: '1px 5px',
-                    borderRadius: 4,
-                    letterSpacing: '0.04em',
-                  }}>
-                    READY
-                  </span>
-                )}
-              </button>
-            </div>
           </div>
 
           {/* Error / backend status */}
@@ -1053,198 +883,198 @@ export default function ROVSimulator({ onNavigate }) {
                 <>
                   {/* Container: video + canvas stacked */}
                   <div style={{ position: 'relative', background: '#000', borderRadius: 10, overflow: 'hidden', lineHeight: 0 }}>
-                  <video
-                    ref={videoRef}
-                    src={videoUrl}
-                    muted
-                    playsInline
-                    style={{ width: '100%', display: 'block', borderRadius: 10 }}
-                    onLoadedMetadata={() => {
-                      if (videoRef.current) {
-                        videoRef.current.playbackRate = playbackSpeed
-                        setVideoDuration(videoRef.current.duration || 0)
-                      }
-                    }}
-                    onDurationChange={() => {
-                      if (videoRef.current) {
-                        setVideoDuration(videoRef.current.duration || 0)
-                      }
-                    }}
-                    onTimeUpdate={() => {
-                      if (videoRef.current) {
-                        setVideoCurrentTime(videoRef.current.currentTime || 0)
-                      }
-                    }}
-                    onError={() => {
-                      setErrorMsg('Browser video decoder error: This video format/codec is not supported by your browser (e.g. MPEG-4 Part 2 / FMP4). Chrome and Edge require standard H.264 (AVC) or WebM.')
-                      handleStop()
-                    }}
-                    onPlay={() => {
-                      if (videoRef.current) videoRef.current.playbackRate = playbackSpeed
-                      // Draw immediately on first play frame
-                      drawBoxes(overlayRef.current, videoRef.current, latestDetsRef.current)
-                    }}
-                  />
-                  {/* Transparent canvas overlaid exactly on the video */}
-                  <canvas
-                    ref={overlayRef}
-                    style={{
-                      position: 'absolute', top: 0, left: 0,
-                      width: '100%', height: '100%',
-                      pointerEvents: 'none', borderRadius: 10,
-                    }}
-                  />
-                  {/* REC badge */}
-                  {isRunning && (
-                    <div style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(239,68,68,0.88)', color: '#fff', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 4, letterSpacing: '0.04em' }}>
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff', display: 'inline-block', animation: 'status-pulse 1s infinite' }} />
-                      REC
-                    </div>
-                  )}
-                  {/* Frame counter */}
-                  {frameCount > 0 && (
-                    <div style={{ position: 'absolute', top: 10, right: 10, background: 'rgba(0,0,0,0.6)', color: '#4ade80', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 4, fontFamily: 'monospace' }}>
-                      FRAME {frameCount}
-                    </div>
-                  )}
-                </div>
-
-                {/* ── Video Scrubber Bar ── */}
-                <div style={{
-                  marginTop: 10, padding: '8px 12px',
-                  background: 'rgba(15, 23, 42, 0.75)', borderRadius: 8,
-                  border: '1px solid rgba(56, 189, 248, 0.2)',
-                  display: 'flex', flexDirection: 'column', gap: 6,
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <button
-                      onClick={() => handleStepJump(-2)}
-                      title="Jump backward 2s"
-                      style={{
-                        background: 'rgba(255,255,255,0.1)', border: 'none', color: '#94a3b8',
-                        borderRadius: 4, padding: '3px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                    <video
+                      ref={videoRef}
+                      src={videoUrl}
+                      muted
+                      playsInline
+                      style={{ width: '100%', display: 'block', borderRadius: 10 }}
+                      onLoadedMetadata={() => {
+                        if (videoRef.current) {
+                          videoRef.current.playbackRate = playbackSpeed
+                          setVideoDuration(videoRef.current.duration || 0)
+                        }
                       }}
-                    >
-                      ⏮ -2s
-                    </button>
-                    <button
-                      onClick={handlePause}
-                      disabled={!isRunning && !isPaused}
-                      title={isPaused ? 'Resume video' : 'Pause video'}
-                      style={{
-                        background: isPaused ? '#10b981' : 'rgba(255,255,255,0.15)',
-                        border: 'none', color: '#fff', borderRadius: 4,
-                        padding: '3px 10px', fontSize: 11, fontWeight: 700,
-                        cursor: (!isRunning && !isPaused) ? 'not-allowed' : 'pointer',
-                        opacity: (!isRunning && !isPaused) ? 0.5 : 1,
+                      onDurationChange={() => {
+                        if (videoRef.current) {
+                          setVideoDuration(videoRef.current.duration || 0)
+                        }
                       }}
-                    >
-                      {isPaused ? '▶' : '⏸'}
-                    </button>
-                    <button
-                      onClick={() => handleStepJump(2)}
-                      title="Jump forward 2s"
-                      style={{
-                        background: 'rgba(255,255,255,0.1)', border: 'none', color: '#94a3b8',
-                        borderRadius: 4, padding: '3px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                      onTimeUpdate={() => {
+                        if (videoRef.current) {
+                          setVideoCurrentTime(videoRef.current.currentTime || 0)
+                        }
                       }}
-                    >
-                      +2s ⏭
-                    </button>
-
-                    {/* Progress Slider */}
-                    <input
-                      type="range"
-                      min="0"
-                      max={videoDuration || 100}
-                      step="0.1"
-                      value={videoCurrentTime}
-                      onChange={(e) => handleScrub(e.target.value)}
-                      style={{
-                        flex: 1, accentColor: '#38bdf8', cursor: 'pointer', height: 5,
+                      onError={() => {
+                        setErrorMsg('Browser video decoder error: This video format/codec is not supported by your browser (e.g. MPEG-4 Part 2 / FMP4). Chrome and Edge require standard H.264 (AVC) or WebM.')
+                        handleStop()
+                      }}
+                      onPlay={() => {
+                        if (videoRef.current) videoRef.current.playbackRate = playbackSpeed
+                        // Draw immediately on first play frame
+                        drawBoxes(overlayRef.current, videoRef.current, latestDetsRef.current)
                       }}
                     />
-
-                    {/* Time Display */}
-                    <span style={{ fontSize: 11, color: '#38bdf8', fontFamily: 'monospace', fontWeight: 700, minWidth: 80, textAlign: 'right' }}>
-                      {formatVideoTime(videoCurrentTime)} / {formatVideoTime(videoDuration)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* ── Real-time FPS & Inference Performance Chart ── */}
-                <div style={{
-                  marginTop: 10, padding: '10px 14px',
-                  background: 'linear-gradient(135deg, rgba(15,23,42,0.95), rgba(30,41,59,0.90))',
-                  borderRadius: 8, border: '1px solid rgba(56, 189, 248, 0.25)',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 12 }}>⚡</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#e2e8f0', letterSpacing: '0.04em' }}>
-                        REAL-TIME INFERENCE & FPS
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{
-                        fontSize: 11, fontWeight: 800, fontFamily: 'monospace',
-                        color: Number(fps || 0) >= 10 ? '#34d399' : Number(fps || 0) >= 4 ? '#fbbf24' : '#94a3b8',
-                      }}>
-                        {fps ? `${fps} FPS` : '0.0 FPS'}
-                      </span>
-                      {latency && (
-                        <span style={{ fontSize: 10, color: '#94a3b8', fontFamily: 'monospace' }}>
-                          {latency} ms
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Sparkline Canvas / SVG */}
-                  <div style={{ height: 42, width: '100%', position: 'relative' }}>
-                    {fpsHistory.length > 1 ? (
-                      <svg width="100%" height="42" viewBox="0 0 300 42" preserveAspectRatio="none" style={{ overflow: 'visible' }}>
-                        <defs>
-                          <linearGradient id="fps-fill-grad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
-                            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.0" />
-                          </linearGradient>
-                        </defs>
-                        {(() => {
-                          const maxVal = Math.max(15, ...fpsHistory) + 2
-                          const points = fpsHistory.map((val, idx) => {
-                            const x = (idx / (fpsHistory.length - 1)) * 300
-                            const y = 38 - (val / maxVal) * 34
-                            return `${x.toFixed(1)},${y.toFixed(1)}`
-                          })
-                          const firstX = 0
-                          const lastX = 300
-                          const areaPoints = `${firstX},38 ${points.join(' ')} ${lastX},38`
-                          return (
-                            <>
-                              <polygon points={areaPoints} fill="url(#fps-fill-grad)" />
-                              <polyline
-                                points={points.join(' ')}
-                                fill="none"
-                                stroke="#38bdf8"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </>
-                          )
-                        })()}
-                      </svg>
-                    ) : (
-                      <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 10, fontStyle: 'italic' }}>
-                        {isRunning ? 'Gathering frame rate samples…' : 'Start simulator to render live throughput telemetry'}
+                    {/* Transparent canvas overlaid exactly on the video */}
+                    <canvas
+                      ref={overlayRef}
+                      style={{
+                        position: 'absolute', top: 0, left: 0,
+                        width: '100%', height: '100%',
+                        pointerEvents: 'none', borderRadius: 10,
+                      }}
+                    />
+                    {/* REC badge */}
+                    {isRunning && (
+                      <div style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(239,68,68,0.88)', color: '#fff', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 4, letterSpacing: '0.04em' }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff', display: 'inline-block', animation: 'status-pulse 1s infinite' }} />
+                        REC
+                      </div>
+                    )}
+                    {/* Frame counter */}
+                    {frameCount > 0 && (
+                      <div style={{ position: 'absolute', top: 10, right: 10, background: 'rgba(0,0,0,0.6)', color: '#4ade80', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 4, fontFamily: 'monospace' }}>
+                        FRAME {frameCount}
                       </div>
                     )}
                   </div>
-                </div>
-              </>
-            ) : (
+
+                  {/* ── Video Scrubber Bar ── */}
+                  <div style={{
+                    marginTop: 10, padding: '8px 12px',
+                    background: 'rgba(15, 23, 42, 0.75)', borderRadius: 8,
+                    border: '1px solid rgba(56, 189, 248, 0.2)',
+                    display: 'flex', flexDirection: 'column', gap: 6,
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <button
+                        onClick={() => handleStepJump(-2)}
+                        title="Jump backward 2s"
+                        style={{
+                          background: 'rgba(255,255,255,0.1)', border: 'none', color: '#94a3b8',
+                          borderRadius: 4, padding: '3px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                        }}
+                      >
+                        ⏮ -2s
+                      </button>
+                      <button
+                        onClick={handlePause}
+                        disabled={!isRunning && !isPaused}
+                        title={isPaused ? 'Resume video' : 'Pause video'}
+                        style={{
+                          background: isPaused ? '#10b981' : 'rgba(255,255,255,0.15)',
+                          border: 'none', color: '#fff', borderRadius: 4,
+                          padding: '3px 10px', fontSize: 11, fontWeight: 700,
+                          cursor: (!isRunning && !isPaused) ? 'not-allowed' : 'pointer',
+                          opacity: (!isRunning && !isPaused) ? 0.5 : 1,
+                        }}
+                      >
+                        {isPaused ? '▶' : '⏸'}
+                      </button>
+                      <button
+                        onClick={() => handleStepJump(2)}
+                        title="Jump forward 2s"
+                        style={{
+                          background: 'rgba(255,255,255,0.1)', border: 'none', color: '#94a3b8',
+                          borderRadius: 4, padding: '3px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                        }}
+                      >
+                        +2s ⏭
+                      </button>
+
+                      {/* Progress Slider */}
+                      <input
+                        type="range"
+                        min="0"
+                        max={videoDuration || 100}
+                        step="0.1"
+                        value={videoCurrentTime}
+                        onChange={(e) => handleScrub(e.target.value)}
+                        style={{
+                          flex: 1, accentColor: '#38bdf8', cursor: 'pointer', height: 5,
+                        }}
+                      />
+
+                      {/* Time Display */}
+                      <span style={{ fontSize: 11, color: '#38bdf8', fontFamily: 'monospace', fontWeight: 700, minWidth: 80, textAlign: 'right' }}>
+                        {formatVideoTime(videoCurrentTime)} / {formatVideoTime(videoDuration)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* ── Real-time FPS & Inference Performance Chart ── */}
+                  <div style={{
+                    marginTop: 10, padding: '10px 14px',
+                    background: 'linear-gradient(135deg, rgba(15,23,42,0.95), rgba(30,41,59,0.90))',
+                    borderRadius: 8, border: '1px solid rgba(56, 189, 248, 0.25)',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: 12 }}>⚡</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: '#e2e8f0', letterSpacing: '0.04em' }}>
+                          REAL-TIME INFERENCE & FPS
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{
+                          fontSize: 11, fontWeight: 800, fontFamily: 'monospace',
+                          color: Number(fps || 0) >= 10 ? '#34d399' : Number(fps || 0) >= 4 ? '#fbbf24' : '#94a3b8',
+                        }}>
+                          {fps ? `${fps} FPS` : '0.0 FPS'}
+                        </span>
+                        {latency && (
+                          <span style={{ fontSize: 10, color: '#94a3b8', fontFamily: 'monospace' }}>
+                            {latency} ms
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Sparkline Canvas / SVG */}
+                    <div style={{ height: 42, width: '100%', position: 'relative' }}>
+                      {fpsHistory.length > 1 ? (
+                        <svg width="100%" height="42" viewBox="0 0 300 42" preserveAspectRatio="none" style={{ overflow: 'visible' }}>
+                          <defs>
+                            <linearGradient id="fps-fill-grad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
+                              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.0" />
+                            </linearGradient>
+                          </defs>
+                          {(() => {
+                            const maxVal = Math.max(15, ...fpsHistory) + 2
+                            const points = fpsHistory.map((val, idx) => {
+                              const x = (idx / (fpsHistory.length - 1)) * 300
+                              const y = 38 - (val / maxVal) * 34
+                              return `${x.toFixed(1)},${y.toFixed(1)}`
+                            })
+                            const firstX = 0
+                            const lastX = 300
+                            const areaPoints = `${firstX},38 ${points.join(' ')} ${lastX},38`
+                            return (
+                              <>
+                                <polygon points={areaPoints} fill="url(#fps-fill-grad)" />
+                                <polyline
+                                  points={points.join(' ')}
+                                  fill="none"
+                                  stroke="#38bdf8"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </>
+                            )
+                          })()}
+                        </svg>
+                      ) : (
+                        <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 10, fontStyle: 'italic' }}>
+                          {isRunning ? 'Gathering frame rate samples…' : 'Start simulator to render live throughput telemetry'}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : (
                 /* Empty state */
                 <div onClick={() => fileInputRef.current?.click()} style={{ background: '#0a1520', borderRadius: 10, height: 280, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: '2px dashed #1a4a6a' }}>
                   <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#3a8aaa" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 14 }}>
@@ -1288,9 +1118,9 @@ export default function ROVSimulator({ onNavigate }) {
                     </div>
                   ))}
                 </div>
-                <p style={{ fontSize: 11, color: '#6a9ab0', marginTop: 10, fontStyle: 'italic' }}>
+                {/* <p style={{ fontSize: 11, color: '#6a9ab0', marginTop: 10, fontStyle: 'italic' }}>
                   Minor items (single bottle, cloth) are logged but do not trigger an alert.
-                </p>
+                </p> */}
               </div>
             )}
 
@@ -1318,32 +1148,22 @@ export default function ROVSimulator({ onNavigate }) {
 
 
             {/* Limitations */}
-            <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 12, padding: '14px 16px' }}>
+            {/* <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 12, padding: '14px 16px' }}>
               <p style={{ fontSize: 11, color: '#92400e', fontWeight: 700, marginBottom: 4 }}>⚠️ Stated Limitations</p>
               <p style={{ fontSize: 11, color: '#78350f', lineHeight: 1.55 }}>
                 Entanglement is approximated from bounding-box co-occurrence, not confirmed overlap.
                 Pile size is a count only (no scale reference). TensorRT requires an NVIDIA GPU.
                 Inference latency depends on hardware &mdash; reduce &quot;Detect every&quot; if boxes lag.
               </p>
-            </div>
+            </div> */}
           </div>
         </div>
       </section>
 
       <footer className="home-footer">
         <p className="home-footer-title">Blue Sentinel &mdash; ROV Edge Simulator</p>
-        <p className="home-footer-sub">RT-DETRv4 &middot; Live bbox overlay via Canvas API &middot; FastAPI port 8000</p>
+        <p className="home-footer-sub">RT-DETRv4 &middot; Live bbox overlay via Canvas API</p>
       </footer>
-
-      {/* TensorRT GPU Hardware Engine Compiler Modal */}
-      <TensorRTModal
-        isOpen={showTrtModal}
-        onClose={() => setShowTrtModal(false)}
-        onSelectEngine={(fmt) => {
-          setModelFormat(fmt)
-          setHasCompiledEngine(true)
-        }}
-      />
     </div>
   )
 }

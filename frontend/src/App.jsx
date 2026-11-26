@@ -1,8 +1,7 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect } from 'react'
 import ReportPanel from './components/ReportPanel'
 import LoadingOverlay from './components/LoadingOverlay'
 import HomePage from './components/HomePage'
-import AboutPage from './components/AboutPage'
 import UploadPage from './components/UploadPage'
 import ROVSimulator from './components/ROVSimulator'
 import CleanupOptimizer from './components/CleanupOptimizer'
@@ -14,11 +13,11 @@ import { API_BASE_URL } from './config'
 const PALETTE = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#ea580c']
 
 function App() {
-  // pages: 'home' | 'about' | 'dashboard' | 'rov' | 'optimizer' | 'history' | 'stats'
+  // pages: 'home' | 'dashboard' | 'rov' | 'optimizer' | 'history' | 'stats'
   const [page, setPage] = useState(() => {
     try {
       const saved = sessionStorage.getItem('bluesentinel_session_page')
-      return saved === 'batch' ? 'home' : (saved || 'home')
+      return (saved === 'batch' || saved === 'about') ? 'home' : (saved || 'home')
     } catch {
       return 'home'
     }
@@ -39,8 +38,6 @@ function App() {
   const [results, setResults] = useState(null)
   const [isReportOpen, setIsReportOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState(null)
-
-  const fileInputRef = useRef(null)
 
   const handleFileSelect = useCallback((file) => {
     setSelectedFile(file)
@@ -154,7 +151,6 @@ function App() {
     setFileMeta(null)
     setResults(null)
     setErrorMessage(null)
-    if (fileInputRef.current) fileInputRef.current.value = ''
     setPage('home')
   }, [])
 
@@ -227,12 +223,7 @@ function App() {
         <HistoryPage onNavigate={handleNavigate} />
       </div>
 
-      {/* 7. About Page */}
-      <div style={{ display: page === 'about' ? 'block' : 'none', width: '100%' }}>
-        <AboutPage onNavigate={handleNavigate} />
-      </div>
-
-      {/* 8. Analytics Stats Dashboard */}
+      {/* 7. Analytics Stats Dashboard */}
       <div style={{ display: page === 'stats' ? 'block' : 'none', width: '100%' }}>
         <StatsPage onNavigate={handleNavigate} />
       </div>

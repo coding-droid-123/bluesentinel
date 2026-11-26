@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blue Sentinel — UML System Diagrams</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --ink: #111827;
+      --muted: #4b5563;
+      --border: #d1d5db;
+      --rule: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 20px 64px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+    }
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 24px 28px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid #9ca3af;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #f3f4f6;
+    }
+
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 14px 28px;
+      margin-bottom: 24px;
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .toc a {
+      color: #1f2937;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .toc a:hover {
+      text-decoration: underline;
+    }
+
+    section.diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 24px 28px 28px;
+      margin-bottom: 24px;
+    }
+
+    .diagram-header {
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+    }
+
+    .diagram-header h2 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .diagram-header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .mermaid-wrap {
+      width: 100%;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+      padding: 8px 0;
+    }
+
+    .mermaid {
+      min-width: 680px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+
+      .toc,
+      .actions {
+        display: none;
+      }
+
+      header {
+        border: none;
+        border-bottom: 1px solid var(--border);
+        padding: 0 0 12px;
+        margin-bottom: 16px;
+      }
+
+      section.diagram-card {
+        border: none;
+        padding: 8px 0;
+        margin-bottom: 0;
+        page-break-after: always;
+      }
+
+      section.diagram-card:last-of-type {
+        page-break-after: auto;
+      }
+
+      .mermaid {
+        min-width: 0;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div>
+        <h1>Blue Sentinel — System Architecture &amp; UML Diagrams</h1>
+        <p>Underwater Debris Detection, ROV Survey Mapping, and Cleanup Logistics System</p>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="Diagram navigation">
+      <a href="#use-case">1. Use Case Diagram</a>
+      <a href="#sequence">2. Sequence Diagram</a>
+      <a href="#state-chart">3. State Chart Diagram</a>
+      <a href="#deployment">4. Deployment Diagram</a>
+    </nav>
+
+    <!-- 1. USE CASE DIAGRAM -->
+    <section id="use-case" class="diagram-card">
+      <div class="diagram-header">
+        <h2>1. Use Case Diagram</h2>
+        <p>Primary operator interactions and system boundaries across video inspection, bathymetry lookup, and cleanup planning.</p>
+      </div>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart LR
+    Operator(["Marine Operator"])
+    DepthSvc(["Bathymetry Depth Service"])
+
+    subgraph System["Blue Sentinel"]
+        UC1(["Upload &amp; Run ROV Video Transect"])
+        UC2(["Set Dive Coordinates on Schematic Map"])
+        UC3(["Detect &amp; Track Debris (RT-DETRv4)"])
+        UC4(["Inspect Hotspot Piles &amp; Alerts"])
+        UC5(["Estimate Cleanup Logistics &amp; Cost"])
+        UC6(["Save Cleanup Plan"])
+        UC7(["Review Survey History &amp; Statistics"])
+        UC8(["Export Inspection Report (PDF)"])
+    end
+
+    Operator --- UC1
+    Operator --- UC2
+    Operator --- UC4
+    Operator --- UC5
+    Operator --- UC6
+    Operator --- UC7
+    Operator --- UC8
+
+    UC1 -.->|"&lt;&lt;include&gt;&gt;"| UC3
+    UC2 -.->|"&lt;&lt;include&gt;&gt;"| DepthSvc
+    UC4 -.->|"&lt;&lt;extend&gt;&gt;"| UC5
+        </pre>
+      </div>
+    </section>
+
+    <!-- 2. SEQUENCE DIAGRAM -->
+    <section id="sequence" class="diagram-card">
+      <div class="diagram-header">
+        <h2>2. Sequence Diagram</h2>
+        <p>End-to-end message flow from dive coordinate selection and video frame inference to cleanup plan persistence.</p>
+      </div>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+sequenceDiagram
+    actor Operator
+    participant Map as SchematicMap
+    participant Depth as Ocean Depth Service
+    participant ROV as ROVSimulator
+    participant API as FastAPI Backend
+    participant DB as bluesentinel.db
+    participant Optimizer as CleanupOptimizer
+
+    Operator->>Map: Select dive coordinates (lat, lng)
+    Map->>Depth: GET depth by coordinates
+    Depth-->>Map: Seafloor depth (m)
+
+    Operator->>ROV: Load survey video and start transect
+    loop Per sampled video frame
+        ROV->>API: Send frame for inference
+        API->>API: Run RT-DETRv4 detection and tracking
+        API-->>ROV: Bounding boxes, classes, severity
+        ROV->>Map: Update hotspot pile markers
+    end
+
+    ROV->>API: Finalize mission record
+    API->>DB: Insert mission and detection summary
+    ROV->>ROV: Store survey entry in localStorage
+
+    Operator->>Map: Select pile for cleanup
+    Map->>Optimizer: Pass target (pileId, coordinates, depth, inventory)
+    Optimizer->>Optimizer: Compute deployment mode and cost range
+    Operator->>Optimizer: Save cleanup plan
+    Optimizer->>API: POST /cleanup/optimize
+    API->>DB: Persist cleanup plan
+    API-->>Optimizer: Confirmation response
+        </pre>
+      </div>
+    </section>
+
+    <!-- 3. STATE CHART DIAGRAM -->
+    <section id="state-chart" class="diagram-card">
+      <div class="diagram-header">
+        <h2>3. State Chart Diagram</h2>
+        <p>Lifecycle states of an ROV video survey session and downstream hotspot optimization.</p>
+      </div>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+stateDiagram-v2
+    [*] --> Idle : Open ROV Simulator
+
+    Idle --> VideoLoaded : Select video file
+    VideoLoaded --> ResolvingDepth : Click dive location on map
+    ResolvingDepth --> Ready : Bathymetry depth returned
+    VideoLoaded --> Ready : Use default depth
+
+    Ready --> Scanning : Start transect
+    state Scanning {
+        [*] --> ExtractingFrame
+        ExtractingFrame --> Inferring : Post frame to backend
+        Inferring --> UpdatingHotspots : Cluster detections on map
+        UpdatingHotspots --> ExtractingFrame : Next frame
+        UpdatingHotspots --> [*] : End of stream
+    }
+
+    Scanning --> Paused : Pause
+    Paused --> Scanning : Resume
+    Paused --> Completed : Stop transect
+
+    Scanning --> Completed : Video finished
+    Completed --> HotspotSelected : Select pile on map
+    HotspotSelected --> Optimizing : Open Cleanup Optimizer
+    Optimizing --> PlanSaved : Save cleanup plan
+    PlanSaved --> [*]
+
+    Completed --> Idle : Reset
+        </pre>
+      </div>
+    </section>
+
+    <!-- 4. DEPLOYMENT DIAGRAM -->
+    <section id="deployment" class="diagram-card">
+      <div class="diagram-header">
+        <h2>4. Deployment Diagram</h2>
+        <p>Runtime nodes, execution environments, data stores, and network protocols.</p>
+      </div>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart TB
+    subgraph Client["&lt;&lt;device&gt;&gt; Client Workstation"]
+        subgraph Browser["&lt;&lt;executionEnvironment&gt;&gt; Web Browser (React + Vite)"]
+            SPA["Frontend Application<br/>ROVSimulator, SchematicMap,<br/>CleanupOptimizer, HistoryPage, StatsPage"]
+            Storage[("Browser Storage<br/>localStorage / sessionStorage")]
+            SPA --- Storage
+        end
+    end
+
+    subgraph Server["&lt;&lt;device&gt;&gt; Application Host"]
+        subgraph FastAPIEnv["&lt;&lt;executionEnvironment&gt;&gt; FastAPI Service (:8000)"]
+            Backend["API Server (main.py)"]
+            Model["RT-DETRv4 Runtime<br/>(ONNX / TensorRT)"]
+            OptEngine["Cleanup Optimizer<br/>(cleanup_optimizer.py)"]
+            Backend --> Model
+            Backend --> OptEngine
+        end
+
+        subgraph DepthEnv["&lt;&lt;executionEnvironment&gt;&gt; Ocean Depth Service"]
+            DepthApp["Depth API (main.py)"]
+            DepthDB[("SQLite<br/>depth_cache.db")]
+            DepthApp --> DepthDB
+        end
+
+        subgraph Persistence["&lt;&lt;database&gt;&gt; Server Storage"]
+            MainDB[("SQLite<br/>bluesentinel.db")]
+            Media[("File System<br/>backend/uploads/")]
+        end
+
+        Backend --> MainDB
+        Backend --> Media
+    end
+
+    SPA <-->|"HTTP / WebSocket (localhost:8000)"| Backend
+    SPA <-->|"HTTP REST (Depth Query)"| DepthApp
+    Backend <-->|"Internal HTTP"| DepthApp
+        </pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      themeVariables: {
+        background: '#ffffff',
+        primaryColor: '#ffffff',
+        primaryTextColor: '#111827',
+        primaryBorderColor: '#374151',
+        lineColor: '#374151',
+        secondaryColor: '#f9fafb',
+        tertiaryColor: '#f3f4f6',
+        noteBkgColor: '#f9fafb',
+        noteTextColor: '#111827',
+        noteBorderColor: '#9ca3af',
+        actorBkg: '#ffffff',
+        actorBorder: '#374151',
+        actorTextColor: '#111827',
+        signalColor: '#374151',
+        signalTextColor: '#111827',
+        labelBoxBkgColor: '#ffffff',
+        labelBoxBorderColor: '#9ca3af',
+        labelTextColor: '#111827',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+        fontSize: '13px'
+      },
+      flowchart: {
+        curve: 'linear',
+        padding: 16
+      },
+      sequence: {
+        actorMargin: 45,
+        boxMargin: 10,
+        messageMargin: 32
+      }
+    });
+  </script>
+</body>
+</html>
+

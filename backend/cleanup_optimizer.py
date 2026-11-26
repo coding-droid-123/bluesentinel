@@ -7,12 +7,11 @@ contractor quote verification indicators.
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ASSUMPTIONS_PATH = ROOT_DIR / "docs" / "cleanup_assumptions.json"

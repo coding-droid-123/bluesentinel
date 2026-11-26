@@ -12,7 +12,6 @@ Usage:
 """
 
 import asyncio
-import uuid
 from sqlalchemy import text, select
 from database import engine, async_session
 from models import Base, CleanupZone

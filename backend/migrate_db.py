@@ -4,9 +4,7 @@ and safely backfills existing records.
 """
 
 import asyncio
-import os
 import sqlite3
-from pathlib import Path
 from sqlalchemy import text
 from database import engine, IS_POSTGRES, SQLITE_PATH
 from models import Base
