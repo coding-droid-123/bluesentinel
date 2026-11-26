@@ -1,47 +1,67 @@
-# Dependencies
+# ── Dependencies ──────────────────────────────────────────────
 node_modules/
 frontend/node_modules/
 venv/
 .venv/
 backend/venv/
+ocean_depth_service/.venv/
 
-# Build outputs
+# ── Build outputs ─────────────────────────────────────────────
 dist/
 frontend/dist/
 dist-ssr/
 *.local
 
-# Python bytecode & caches
+# ── Python bytecode & caches ─────────────────────────────────
 __pycache__/
-backend/__pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
 .pytest_cache/
 
-# Model checkpoints & upstream clones (auto-downloaded on launch)
+# ── Model weights & checkpoints (large binaries) ─────────────
+backend/weights/
 *.pth
 *.pt
 *.bin
 *.onnx
+*.onnx.data
 *.safetensors
+*.engine
 
-# Uploads (preserve folder via .gitkeep, ignore images)
+# ── RT-DETRv4 training framework (not needed at runtime) ─────
+backend/RT-DETRv4/
+
+# ── Uploads (preserve folder via .gitkeep, ignore content) ───
 backend/uploads/*
 !backend/uploads/.gitkeep
 
-# Database volume
+# ── Database files ────────────────────────────────────────────
+*.db
 backend/pgdata/
 pgdata/
 
-# Environment files
+# ── Environment files ────────────────────────────────────────
 .env
 .env.local
 .env.*.local
+ocean_depth_service/.env
 
-# Editor & OS files
+# ── Editor & OS files ────────────────────────────────────────
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# ── Deployment artifacts (not needed in repo) ────────────────
+.dockerignore
+start_hf.sh
+Dockerfile
+backend/requirements.onnx.txt
+
+# ── Documentation binaries ───────────────────────────────────
+*.docx
+
+# ── Backend tests (not needed for deployment) ────────────────
+backend/tests/
