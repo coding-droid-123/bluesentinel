@@ -209,7 +209,7 @@ flowchart LR
         UC4(["Inspect Hotspot Piles &amp; Alerts"])
         UC5(["Estimate Cleanup Logistics &amp; Cost"])
         UC6(["Save Cleanup Plan"])
-        UC7(["Review Survey History &amp; Statistics"])
+        UC7(["Review ROV Video History &amp; Statistics"])
         UC8(["Export Inspection Report (PDF)"])
     end
 
@@ -246,12 +246,14 @@ sequenceDiagram
     participant Optimizer as CleanupOptimizer
 
     Operator->>Map: Select dive coordinates (lat, lng)
-    Map->>Depth: GET depth by coordinates
-    Depth-->>Map: Seafloor depth (m)
+    Map->>API: GET depth for coordinates
+    API->>Depth: Forward depth query (:8001)
+    Depth-->>API: Seafloor depth (m)
+    API-->>Map: Return depth (m)
 
     Operator->>ROV: Load survey video and start transect
     loop Per sampled video frame
-        ROV->>API: Send frame for inference
+        ROV->>API: Send frame via HTTPS / WSS
         API->>API: Run RT-DETRv4 detection and tracking
         API-->>ROV: Bounding boxes, classes, severity
         ROV->>Map: Update hotspot pile markers
@@ -259,10 +261,10 @@ sequenceDiagram
 
     ROV->>API: Finalize mission record
     API->>DB: Insert mission and detection summary
-    ROV->>ROV: Store survey entry in localStorage
+    ROV->>ROV: Store ROV transect entry in localStorage
 
     Operator->>Map: Select pile for cleanup
-    Map->>Optimizer: Pass target (pileId, coordinates, depth, inventory)
+    Map->>Optimizer: Pass target (Lat, Lon, Depth, inventory)
     Optimizer->>Optimizer: Compute deployment mode and cost range
     Operator->>Optimizer: Save cleanup plan
     Optimizer->>API: POST /cleanup/optimize
@@ -316,11 +318,15 @@ stateDiagram-v2
     <section id="deployment" class="diagram-card">
       <div class="diagram-header">
         <h2>4. Deployment Diagram</h2>
-        <p>Runtime nodes, execution environments, data stores, and network protocols.</p>
+        <p>Static CDN hosting, Cloudflare Tunnel ingress, and local host execution environments.</p>
       </div>
       <div class="mermaid-wrap">
         <pre class="mermaid">
 flowchart TB
+    subgraph CDN["&lt;&lt;cloud&gt;&gt; Vercel / Static CDN"]
+        Dist["Built SPA Bundle<br/>(frontend/dist)"]
+    end
+
     subgraph Client["&lt;&lt;device&gt;&gt; Client Workstation"]
         subgraph Browser["&lt;&lt;executionEnvironment&gt;&gt; Web Browser (React + Vite)"]
             SPA["Frontend Application<br/>ROVSimulator, SchematicMap,<br/>CleanupOptimizer, HistoryPage, StatsPage"]
@@ -329,7 +335,13 @@ flowchart TB
         end
     end
 
-    subgraph Server["&lt;&lt;device&gt;&gt; Application Host"]
+    subgraph Edge["&lt;&lt;network&gt;&gt; Cloudflare Edge"]
+        Tunnel["Cloudflare Quick Tunnel<br/>(trycloudflare.com)"]
+    end
+
+    subgraph Server["&lt;&lt;device&gt;&gt; Host Machine (Local / Demo Server)"]
+        TunnelClient["cloudflared Daemon"]
+
         subgraph FastAPIEnv["&lt;&lt;executionEnvironment&gt;&gt; FastAPI Service (:8000)"]
             Backend["API Server (main.py)"]
             Model["RT-DETRv4 Runtime<br/>(ONNX / TensorRT)"]
@@ -338,24 +350,26 @@ flowchart TB
             Backend --> OptEngine
         end
 
-        subgraph DepthEnv["&lt;&lt;executionEnvironment&gt;&gt; Ocean Depth Service"]
+        subgraph DepthEnv["&lt;&lt;executionEnvironment&gt;&gt; Ocean Depth Service (:8001)"]
             DepthApp["Depth API (main.py)"]
             DepthDB[("SQLite<br/>depth_cache.db")]
             DepthApp --> DepthDB
         end
 
-        subgraph Persistence["&lt;&lt;database&gt;&gt; Server Storage"]
+        subgraph Persistence["&lt;&lt;database&gt;&gt; Local Storage"]
             MainDB[("SQLite<br/>bluesentinel.db")]
             Media[("File System<br/>backend/uploads/")]
         end
 
+        TunnelClient -->|"HTTP / WS (localhost:8000)"| Backend
         Backend --> MainDB
         Backend --> Media
+        Backend <-->|"Internal HTTP (:8001)"| DepthApp
     end
 
-    SPA <-->|"HTTP / WebSocket (localhost:8000)"| Backend
-    SPA <-->|"HTTP REST (Depth Query)"| DepthApp
-    Backend <-->|"Internal HTTP"| DepthApp
+    Dist -->|"HTTPS (Static Assets)"| Browser
+    SPA <-->|"HTTPS / WSS"| Tunnel
+    Tunnel <-->|"Encrypted QUIC Tunnel"| TunnelClient
         </pre>
       </div>
     </section>

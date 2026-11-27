@@ -222,12 +222,7 @@ export default function HistoryPage({ onNavigate }) {
                 sub: 'priority ecological hazards',
                 color: stats.highOrCritical > 0 ? '#ef4444' : '#64748b',
               },
-              {
-                label: 'STORAGE RESIDENCY',
-                value: 'Local Session',
-                sub: 'browser storage (max 100 entries)',
-                color: '#2563eb',
-              },
+
             ].map((s) => (
               <div key={s.label} className="home-card upload-stat-card">
                 <p className="home-card-num">{s.label}</p>

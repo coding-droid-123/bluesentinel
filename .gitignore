@@ -59,6 +59,7 @@ Thumbs.db
 start_hf.sh
 Dockerfile
 backend/requirements.onnx.txt
+docs/AWS_DEMO_DEPLOY.md
 
 # ── Documentation binaries ───────────────────────────────────
 *.docx

@@ -104,6 +104,7 @@ WEIGHTS_DIR = (BACKEND_DIR / "weights").resolve()
 WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
 LOCAL_CKPT_PATH = WEIGHTS_DIR / CKPT_FILE
 LOCAL_ONNX_PATH = WEIGHTS_DIR / ONNX_FILE
+LOCAL_ENGINE_PATH = WEIGHTS_DIR / f"{LOCAL_ONNX_PATH.stem}.engine"
 
 CLASS_NAMES = [
     "rov", "plant", "animal_fish", "animal_starfish", "animal_shells",
@@ -156,6 +157,8 @@ INFER_SIZE = 640
 IMAGE_TRANSFORMS = T.Compose([T.Resize((INFER_SIZE, INFER_SIZE)), T.ToTensor()]) if TORCH_AVAILABLE else None
 
 # Global in-memory model instances
+TRT_ENGINE: Any = None
+TRT_CONTEXT: Any = None
 ONNX_SESSION: Any = None
 TORCH_MODEL: Any = None
 DEVICE: Any = None
@@ -183,8 +186,52 @@ else:
 # Startup & Model Initialization
 # ---------------------------------------------------------------------------
 
+def _load_tensorrt_engine() -> bool:
+    """Load (or auto-build in FP16) a native TensorRT .engine if an NVIDIA GPU + TensorRT are available."""
+    global TRT_ENGINE, TRT_CONTEXT, CURRENT_ENGINE_TYPE
+    if not TORCH_AVAILABLE or not torch.cuda.is_available():
+        return False
+
+    try:
+        import tensorrt as trt
+    except ImportError:
+        return False
+
+    try:
+        engine_path = LOCAL_ENGINE_PATH
+        if not engine_path.exists():
+            if not LOCAL_ONNX_PATH.exists():
+                return False
+            print(f"[TRT] GPU detected ({torch.cuda.get_device_name(0)}). Building FP16 TensorRT engine...")
+            res = build_tensorrt_engine(
+                onnx_file=LOCAL_ONNX_PATH,
+                engine_file=engine_path,
+                fp16=True,
+            )
+            if not res.get("success") or not engine_path.exists():
+                print(f"[TRT] Auto-build failed: {res.get('error', 'unknown error')}. Falling back to ONNX Runtime.")
+                return False
+
+        logger = trt.Logger(trt.Logger.WARNING)
+        runtime = trt.Runtime(logger)
+        with open(engine_path, "rb") as f:
+            engine_bytes = f.read()
+        TRT_ENGINE = runtime.deserialize_cuda_engine(engine_bytes)
+        if TRT_ENGINE is None:
+            return False
+        TRT_CONTEXT = TRT_ENGINE.create_execution_context()
+        CURRENT_ENGINE_TYPE = "TensorRT (FP16)"
+        print(f"[TRT] Native TensorRT FP16 engine loaded: {engine_path.name}")
+        return True
+    except Exception as e:
+        print(f"Notice: Native TensorRT initialization failed: {e}. Falling back to ONNX Runtime.")
+        TRT_ENGINE = None
+        TRT_CONTEXT = None
+        return False
+
+
 def _load_onnx_session():
-    """Load ONNX Runtime InferenceSession for ultra-fast C++ inference."""
+    """Load ONNX Runtime InferenceSession (prefers TensorRT FP16 -> CUDA -> CPU)."""
     global ONNX_SESSION, CURRENT_ENGINE_TYPE
     if not LOCAL_ONNX_PATH.exists():
         return False
@@ -193,16 +240,33 @@ def _load_onnx_session():
         import onnxruntime as ort
         sess_options = ort.SessionOptions()
         sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        
-        # Check available execution providers (prefer CUDA, fallback to CPU)
-        providers = ["CPUExecutionProvider"]
-        if "CUDAExecutionProvider" in ort.get_available_providers():
-            providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+        avail = ort.get_available_providers()
+        providers: List[Any] = []
+        active_label = "CPUExecutionProvider"
+
+        if "TensorrtExecutionProvider" in avail:
+            trt_cache = WEIGHTS_DIR / "trt_cache"
+            trt_cache.mkdir(parents=True, exist_ok=True)
+            providers.append((
+                "TensorrtExecutionProvider",
+                {
+                    "trt_fp16_enable": True,
+                    "trt_engine_cache_enable": True,
+                    "trt_engine_cache_path": str(trt_cache),
+                },
+            ))
+            active_label = "TensorrtExecutionProvider (FP16)"
+        if "CUDAExecutionProvider" in avail:
+            providers.append("CUDAExecutionProvider")
+            if active_label == "CPUExecutionProvider":
+                active_label = "CUDAExecutionProvider"
+        providers.append("CPUExecutionProvider")
 
         print(f"Loading ONNX Runtime engine from: {LOCAL_ONNX_PATH}")
         ONNX_SESSION = ort.InferenceSession(str(LOCAL_ONNX_PATH), sess_options=sess_options, providers=providers)
-        CURRENT_ENGINE_TYPE = f"ONNX Runtime ({providers[0]})"
-        print(f"ONNX Runtime engine loaded successfully! Provider: {providers[0]}")
+        CURRENT_ENGINE_TYPE = f"ONNX Runtime ({active_label})"
+        print(f"ONNX Runtime engine loaded successfully! Provider: {active_label}")
         return True
     except Exception as e:
         print(f"Notice: ONNX Runtime initialization failed: {e}. Falling back to PyTorch.")
@@ -283,8 +347,8 @@ async def startup_event():
     except Exception as db_e:
         print(f"[DB] Warning during table init: {db_e}")
 
-    # 2. Prefer ONNX Runtime for 2x-3x faster inference
-    if not _load_onnx_session():
+    # 2. Prefer Native TensorRT (FP16) on GPU -> ONNX Runtime (TRT FP16 / CUDA / CPU) -> PyTorch
+    if not _load_tensorrt_engine() and not _load_onnx_session():
         # Fallback to PyTorch
         CKPT_PATH = _resolve_checkpoint()
         _load_pytorch_model()
@@ -302,7 +366,7 @@ async def model_status():
     pth_exists = LOCAL_CKPT_PATH.exists()
     engine_exists = (WEIGHTS_DIR / "bs-s.engine").exists() or (WEIGHTS_DIR / "best.engine").exists()
     return {
-        "status": "ready" if (ONNX_SESSION is not None or TORCH_MODEL is not None) else "initializing",
+        "status": "ready" if (TRT_CONTEXT is not None or ONNX_SESSION is not None or TORCH_MODEL is not None) else "initializing",
         "engine_type": CURRENT_ENGINE_TYPE,
         "onnx_available": onnx_exists,
         "onnx_size_mb": round(LOCAL_ONNX_PATH.stat().st_size / (1024 * 1024), 2) if onnx_exists else 0,
@@ -361,27 +425,93 @@ app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 # Detection Pipeline (ONNX Accelerated with PyTorch Fallback)
 # ---------------------------------------------------------------------------
 
+def _run_trt_inference(im_data_np: np.ndarray, orig_size_np: np.ndarray):
+    """Execute TensorRT FP16 engine using PyTorch CUDA tensors for zero-copy device buffers."""
+    import tensorrt as trt
+
+    dtype_map = {
+        trt.float32: torch.float32,
+        trt.float16: torch.float16,
+        trt.int32: torch.int32,
+        trt.int64: torch.int64,
+        trt.int8: torch.int8,
+        trt.bool: torch.bool,
+    }
+
+    input_tensors = {
+        "images": torch.from_numpy(im_data_np).to("cuda", dtype=torch.float32),
+        "orig_target_sizes": torch.from_numpy(orig_size_np).to("cuda", dtype=torch.int64),
+    }
+
+    output_tensors: Dict[str, Any] = {}
+    stream = torch.cuda.current_stream().cuda_stream
+
+    if hasattr(TRT_ENGINE, "num_io_tensors"):  # TensorRT 8.5+ / 10.x
+        for i in range(TRT_ENGINE.num_io_tensors):
+            name = TRT_ENGINE.get_tensor_name(i)
+            mode = TRT_ENGINE.get_tensor_mode(name)
+            if mode == trt.TensorIOMode.INPUT:
+                t = input_tensors[name]
+                if t.dtype != dtype_map.get(TRT_ENGINE.get_tensor_dtype(name), t.dtype):
+                    t = t.to(dtype_map[TRT_ENGINE.get_tensor_dtype(name)])
+                    input_tensors[name] = t
+                TRT_CONTEXT.set_input_shape(name, tuple(t.shape))
+                TRT_CONTEXT.set_tensor_address(name, t.data_ptr())
+            else:
+                shape = tuple(TRT_CONTEXT.get_tensor_shape(name))
+                dt = dtype_map.get(TRT_ENGINE.get_tensor_dtype(name), torch.float32)
+                out = torch.empty(shape, dtype=dt, device="cuda")
+                output_tensors[name] = out
+                TRT_CONTEXT.set_tensor_address(name, out.data_ptr())
+        TRT_CONTEXT.execute_async_v3(stream_handle=stream)
+    else:  # Legacy TensorRT 8.x bindings
+        bindings = [0] * TRT_ENGINE.num_bindings
+        for i in range(TRT_ENGINE.num_bindings):
+            name = TRT_ENGINE.get_binding_name(i)
+            if TRT_ENGINE.binding_is_input(i):
+                t = input_tensors[name]
+                TRT_CONTEXT.set_binding_shape(i, tuple(t.shape))
+                bindings[i] = t.data_ptr()
+            else:
+                shape = tuple(TRT_CONTEXT.get_binding_shape(i))
+                dt = dtype_map.get(TRT_ENGINE.get_binding_dtype(i), torch.float32)
+                out = torch.empty(shape, dtype=dt, device="cuda")
+                output_tensors[name] = out
+                bindings[i] = out.data_ptr()
+        TRT_CONTEXT.execute_async_v2(bindings=bindings, stream_handle=stream)
+
+    torch.cuda.synchronize()
+    return (
+        output_tensors["labels"].cpu().numpy(),
+        output_tensors["boxes"].cpu().numpy(),
+        output_tensors["scores"].cpu().numpy(),
+    )
+
+
 def run_inference(im_pil: Image.Image, conf_threshold: float = CONFIDENCE_THRESHOLD) -> List[Dict[str, Any]]:
-    """Synchronously run detection inference on a PIL image using active ONNX session or PyTorch model."""
-    if ONNX_SESSION is None and TORCH_MODEL is None:
+    """Synchronously run detection inference on a PIL image using TensorRT, ONNX, or PyTorch."""
+    if TRT_CONTEXT is None and ONNX_SESSION is None and TORCH_MODEL is None:
         raise RuntimeError("Model engine is still initializing.")
 
     w, h = im_pil.size
     orig_size_np = np.array([[w, h]], dtype=np.int64)
     detections = []
 
-    # Path A: Fast ONNX Runtime Inference
-    if ONNX_SESSION is not None:
+    # Path A: Native TensorRT (FP16) or ONNX Runtime Inference
+    if TRT_CONTEXT is not None or ONNX_SESSION is not None:
         img_resized = im_pil.resize((INFER_SIZE, INFER_SIZE), Image.Resampling.BILINEAR)
         img_arr = np.array(img_resized, dtype=np.float32) / 255.0
         img_arr = np.transpose(img_arr, (2, 0, 1))  # (3, 640, 640)
         im_data_np = np.expand_dims(img_arr, axis=0)  # (1, 3, 640, 640)
 
-        outputs = ONNX_SESSION.run(
-            None,
-            {"images": im_data_np, "orig_target_sizes": orig_size_np}
-        )
-        labels, boxes, scores = outputs
+        if TRT_CONTEXT is not None:
+            labels, boxes, scores = _run_trt_inference(im_data_np, orig_size_np)
+        else:
+            outputs = ONNX_SESSION.run(
+                None,
+                {"images": im_data_np, "orig_target_sizes": orig_size_np}
+            )
+            labels, boxes, scores = outputs
 
         scr = scores[0]
         mask = scr > conf_threshold
