@@ -25,10 +25,10 @@ goto end
 :split_mode
 echo.
 echo Starting Ocean Depth Microservice on http://localhost:8001 ...
-start "BlueSentinel Ocean Depth Service (Port 8001)" cmd /k "cd /d "%~dp0ocean_depth_service" && call .venv\Scripts\activate.bat && python -m uvicorn main:app --host 0.0.0.0 --port 8001 --reload"
+start "BlueSentinel Ocean Depth Service (Port 8001)" cmd /k "cd /d "%~dp0ocean_depth_service" && call .venv\Scripts\activate.bat && python -m uvicorn main:app --host 127.0.0.1 --port 8001 --reload"
 
 echo Starting Main Backend on http://localhost:8000 ...
-start "BlueSentinel Main Backend (Port 8000)" cmd /k "cd /d "%~dp0backend" && call venv\Scripts\activate.bat && python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+start "BlueSentinel Main Backend (Port 8000)" cmd /k "cd /d "%~dp0backend" && call venv\Scripts\activate.bat && python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
 
 echo.
 echo Both services launched in separate windows!

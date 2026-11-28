@@ -140,6 +140,7 @@ class MissionIncident(Base):
     incident_type = Column(String, nullable=False)  # ENTANGLEMENT, GHOST_GEAR, LARGE_PILE
     severity = Column(String, nullable=False, default="critical")  # critical, high, medium
     zone = Column(String, nullable=False)  # 10-frame analysis window ID (e.g. "zone_3")
+    frame_number = Column(Integer, nullable=False, default=0)
     timestamp_sec = Column(Float, nullable=True)
     snapshot_url = Column(String, nullable=True)  # Saved JPEG thumbnail of the event
     description = Column(Text, nullable=False)
@@ -173,6 +174,7 @@ class DebrisHotspot(Base):
     id = Column(UUID(), primary_key=True, default=uuid.uuid4)
     mission_id = Column(UUID(), ForeignKey("survey_missions.id", ondelete="CASCADE"), nullable=False)
     zone = Column(String, nullable=False)  # 10-frame analysis window ID (e.g. "zone_3")
+    frame_number = Column(Integer, nullable=False, default=0)
     debris_count = Column(Integer, nullable=False)
     weighted_score = Column(Float, nullable=False)
     dominant_class = Column(String, nullable=True)

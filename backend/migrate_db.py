@@ -82,5 +82,63 @@ async def migrate_cleanup_plans():
         print("[MIGRATION] SQLite migration and backfill complete.")
 
 
+async def migrate_legacy_mission_schema():
+    """Add mission columns missing from older PostgreSQL or SQLite databases."""
+    columns = {
+        "survey_missions": [
+            ("zones", "INTEGER NOT NULL DEFAULT 0"),
+        ],
+        "mission_incidents": [
+            ("zone", "VARCHAR NOT NULL DEFAULT 'legacy'"),
+            ("frame_number", "INTEGER NOT NULL DEFAULT 0"),
+        ],
+        "debris_hotspots": [
+            ("zone", "VARCHAR NOT NULL DEFAULT 'legacy'"),
+            ("frame_number", "INTEGER NOT NULL DEFAULT 0"),
+        ],
+    }
+
+    if IS_POSTGRES:
+        async with engine.begin() as conn:
+            for table, table_columns in columns.items():
+                for column, definition in table_columns:
+                    await conn.execute(
+                        text(
+                            f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "
+                            f"{column} {definition};"
+                        )
+                    )
+        print("[MIGRATION] PostgreSQL mission schema migration complete.")
+        return
+
+    con = sqlite3.connect(SQLITE_PATH)
+    try:
+        cursor = con.cursor()
+        for table, table_columns in columns.items():
+            cursor.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (table,),
+            )
+            if cursor.fetchone() is None:
+                continue
+            cursor.execute(f"PRAGMA table_info({table});")
+            existing_columns = {row[1] for row in cursor.fetchall()}
+            for column, definition in table_columns:
+                if column not in existing_columns:
+                    cursor.execute(
+                        f"ALTER TABLE {table} ADD COLUMN {column} {definition};"
+                    )
+        con.commit()
+    finally:
+        con.close()
+    print("[MIGRATION] SQLite mission schema migration complete.")
+
+
+async def migrate_blue_sentinel_schema():
+    """Apply all additive, data-preserving BlueSentinel schema migrations."""
+    await migrate_cleanup_plans()
+    await migrate_legacy_mission_schema()
+
+
 if __name__ == "__main__":
-    asyncio.run(migrate_cleanup_plans())
+    asyncio.run(migrate_blue_sentinel_schema())

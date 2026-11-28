@@ -34,8 +34,8 @@ async def init():
         await conn.run_sync(Base.metadata.create_all)
 
     # Run safe column migration for cleanup_plans
-    from migrate_db import migrate_cleanup_plans
-    await migrate_cleanup_plans()
+    from migrate_db import migrate_blue_sentinel_schema
+    await migrate_blue_sentinel_schema()
 
     # Seed default cleanup zones if empty
     async with async_session() as session:

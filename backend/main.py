@@ -53,6 +53,7 @@ from sqlalchemy import select, func, desc, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db, engine, async_session
+from migrate_db import migrate_blue_sentinel_schema
 from models import (
     Base,
     SurveyMission,
@@ -90,9 +91,9 @@ app.add_middleware(
 
 BACKEND_DIR = Path(__file__).parent.resolve()
 REPO_DIR = BACKEND_DIR / "RT-DETRv4"
-CONFIG_NAME = "dfine_hgnetv2_s_trashcan.yml"
+CONFIG_NAME = "dfine_hgnetv2_l_trashcan.yml"
 CKPT_REPO = "coding-droid-123/trashcan-dfine"
-CKPT_FILE = "best_stg2.pth"
+CKPT_FILE = "best.pth"
 ONNX_FILE = "bs-s.onnx"
 
 UPLOADS_DIR = (BACKEND_DIR / "uploads").resolve()
@@ -343,15 +344,18 @@ async def startup_event():
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        await migrate_blue_sentinel_schema()
         print("[DB] Database tables initialized/verified.")
     except Exception as db_e:
         print(f"[DB] Warning during table init: {db_e}")
 
     # 2. Prefer Native TensorRT (FP16) on GPU -> ONNX Runtime (TRT FP16 / CUDA / CPU) -> PyTorch
     if not _load_tensorrt_engine() and not _load_onnx_session():
-        # Fallback to PyTorch
-        CKPT_PATH = _resolve_checkpoint()
-        _load_pytorch_model()
+        if TORCH_AVAILABLE:
+            CKPT_PATH = _resolve_checkpoint()
+            _load_pytorch_model()
+        else:
+            print("No ONNX model or PyTorch runtime available. Detection endpoints will remain unavailable.")
 
     print(f"BlueSentinel ready. Active AI Engine: {CURRENT_ENGINE_TYPE}")
 

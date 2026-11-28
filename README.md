@@ -98,7 +98,26 @@ This enables the `vector` extension and creates the `scan_batches` and `detectio
 
 ---
 
-### Step 3: Start the Backend & Ocean Depth Services
+### Step 3: Prepare the model (first setup)
+
+The backend needs the upstream RT-DETRv4 code and the BlueSentinel model
+configuration. Install the CUDA-enabled PyTorch build that matches your GPU
+driver, then run:
+
+```powershell
+backend\venv\Scripts\python.exe -m pip install torch==2.14.1+cu130 torchvision==0.29.1+cu130 --index-url https://download.pytorch.org/whl/cu130
+backend\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+backend\venv\Scripts\python.exe backend\setup_model.py
+```
+
+The model checkpoint is downloaded automatically from Hugging Face when the
+backend starts. The CUDA 13.0 wheel pair above is for this Windows/NVIDIA setup;
+choose the matching PyTorch build for other platforms. The checkpoint is about
+500 MB.
+
+---
+
+### Step 4: Start the Backend & Ocean Depth Services
 Run the unified multi-service startup script from the project root:
 
 ```bash
@@ -119,7 +138,7 @@ Press `Ctrl+C` at any time to gracefully terminate both services together.
 
 ---
 
-### Step 4: Start the Frontend Interface
+### Step 5: Start the Frontend Interface
 Open a new terminal window in the `frontend/` directory:
 
 ```bash
@@ -128,6 +147,25 @@ npm install
 npm run dev
 ```
 Open **`http://localhost:5173`** in your browser.
+
+### Private remote access with Tailscale
+
+BlueSentinel can be reached from your other Tailscale devices without exposing it
+to the public internet. Install Tailscale on this computer and the device you
+will use, then sign both into the same tailnet. Start the backend and frontend
+as above, then run `start_tailscale.bat` from the project root.
+
+The script forwards HTTPS on port 443 to the local frontend and HTTPS on port
+8443 to the local API using Tailscale Serve. It displays the device's `ts.net`
+URL; open that URL on the other tailnet device. The frontend selects the HTTPS
+API endpoint automatically. The services remain bound to loopback, and the
+Tailscale Serve configuration is private to your tailnet. Do not use Tailscale
+Funnel for this setup.
+
+To remove the Serve configuration on ports 443 and 8443, run
+`stop_tailscale.bat`. It warns and asks for confirmation because this may also
+remove other applications' Serve routes configured on those ports. This does
+not uninstall Tailscale or sign either device out of the tailnet.
 
 ---
 
@@ -306,4 +344,3 @@ python -m unittest tests/test_cleanup_optimizer.py
 
 ## 📄 License
 This project is licensed under the MIT License.
-
